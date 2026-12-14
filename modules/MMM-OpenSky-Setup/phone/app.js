@@ -52,6 +52,7 @@
     extras: `<svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z"/></svg>`,
     meals: `<svg viewBox="0 0 24 24"><path d="M5 3v7a2 2 0 0 0 2 2h1v9M10 3v7M7.5 3v6"/><path d="M18 21V3c-2.2 0-4 2.2-4 6v4h4"/></svg>`,
     countdowns: `<svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>`,
+    cameras: `<svg viewBox="0 0 24 24"><path d="M15 10l4.553-2.276A1 1 0 0 1 21 8.618v6.764a1 1 0 0 1-1.447.894L15 14v-4z"/><rect x="3" y="6" width="12" height="12" rx="2"/></svg>`,
     chores: `<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17.5" rx="2.5"/><path d="M9 2.5h6v3H9z"/><path d="M8.5 13l2.5 2.5 4.5-5"/></svg>`,
     plus: `<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>`,
     up: `<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>`,
@@ -193,8 +194,8 @@
     $app.innerHTML = "";
     $app.append(
       el("header", { class: "top" }, el("div", { class: "brand" }, el("img", { class: "brand-icon sm", src: "icon.png", alt: "" }), el("div", {}, el("b", {}, "OpenSky"), el("small", {}, S.family.name || "Setup")))),
-      el("nav", { class: "jump" }, ...[["family", "Family"], ["calendars", "Calendars"], ["lists", "Lists"], ["meals", "Meals"], ["countdowns", "Countdowns"], ["chores", "Chores"], ["photos", "Photos"], ["pages", "Pages"], ["web", "Web pages"], ["extras", "Extras"], ["backup", "Backup"]].map(([id, t]) => el("a", { href: `#${id}` }, t))),
-      familyCard(), calendarsCard(), listsCard(), mealsCard(), countdownsCard(), choresCard(), photosCard(), pagesCard(), webCard(), extrasCard(), backupCard(),
+      el("nav", { class: "jump" }, ...[["family", "Family"], ["calendars", "Calendars"], ["lists", "Lists"], ["meals", "Meals"], ["countdowns", "Countdowns"], ["chores", "Chores"], ["photos", "Photos"], ["cameras", "Cameras"], ["pages", "Pages"], ["web", "Web pages"], ["extras", "Extras"], ["backup", "Backup"]].map(([id, t]) => el("a", { href: `#${id}` }, t))),
+      familyCard(), calendarsCard(), listsCard(), mealsCard(), countdownsCard(), choresCard(), photosCard(), camerasCard(), pagesCard(), webCard(), extrasCard(), backupCard(),
       el("p", { class: "fine end" }, "Changes reach the screen when you tap Finish."),
       el("div", { class: "bar" }));
     renderBar();
@@ -816,6 +817,59 @@
   // Meals: kept on this screen (added on the Meals page, no account) or from Mealie. The meal plan on a Meals page, "Dinner tonight" on Home, on the calendar, and a recipe's ingredients
   // sent to a shopping list. (The connection is the same box as for a Mealie shopping list.) (From chelming/OpenSky, MIT.)
   const mealUi = {};   // the Mealie connection, kept while the page redraws
+
+  // Cameras: a Synology NAS with Surveillance Station. Its address, user and password are checked and kept on the Pi
+  // (secrets.json → cameras) as soon as they work; every camera it has shows on the Cameras page, unless hidden here
+  // (opensky.json → cameras.hide, by name). (After MMM-SynologySurveillance by Tom Hirschberger, MIT.)
+  const camUi = {};   // { c: {set, url, user}, list, busy, err, url, user, pass, tried }
+  function camerasCard() {
+    const d = camUi, hasPage = S.pages.includes("surveillance");
+    const ensure = () => { if (!S.cameras || typeof S.cameras !== "object" || Array.isArray(S.cameras)) S.cameras = {}; return S.cameras; };
+    const hide = S.cameras && Array.isArray(S.cameras.hide) ? S.cameras.hide : [];
+    const run = async (body) => {
+      d.busy = true; d.err = ""; render();
+      try { const r = await api("POST", "/api/cameras/connect", body); d.list = r.cameras; d.c = { set: true, url: r.url, user: r.user }; d.pass = ""; }
+      catch (e) { d.err = e.message; }
+      d.busy = false; render();
+    };
+    const pageLine = el("div", { class: "line" }, el("span", {}, el("b", {}, "Cameras page"), el("small", {}, "Every camera, live; tap one to see it large")), toggle(hasPage, (v) => {
+      if (v && !S.pages.includes("surveillance")) { const at = S.pages.indexOf("weather"); S.pages.splice(at >= 0 ? at + 1 : S.pages.length, 0, "surveillance"); }
+      else if (!v && S.pages.length > 1) S.pages.splice(S.pages.indexOf("surveillance"), 1);
+      change(); render();
+    }, "Cameras page"));
+    const body = [pageLine];
+    if (!d.c) {
+      body.push(el("p", { class: "hint" }, "Checking…"));
+      api("GET", "/api/cameras").then((c) => { d.c = c; render(); }, (e) => { d.err = e.message; d.c = { set: false }; render(); });
+      return section("cameras", "cameras", "Cameras", "Live cameras from Synology Surveillance Station", ...body);
+    }
+    if (d.c.set && !d.list && !d.busy && !d.err && !d.tried) { d.tried = true; run({}); }
+    if (d.list) {
+      body.push(el("p", { class: "good-note" }, `Connected to ${d.c.url} as ${d.c.user} ✓`));
+      if (!d.list.length) body.push(el("p", { class: "hint" }, "Surveillance Station has no cameras yet. Add them there; they show up here by themselves."));
+      else body.push(el("p", { class: "label" }, "Show on the screen"), ...d.list.map((c) => el("div", { class: "line" },
+        el("span", {}, el("b", {}, c.name), c.enabled ? null : el("small", {}, "Turned off in Surveillance Station")),
+        toggle(!hide.includes(c.name), (v) => {
+          const h = ensure(), now = (Array.isArray(h.hide) ? h.hide : []).filter((n) => n !== c.name);
+          if (!v) now.push(c.name);
+          if (now.length) h.hide = now; else delete h.hide;
+          if (!Object.keys(h).length) delete S.cameras;
+          change(); render();
+        }, c.name))),
+        el("p", { class: "hint" }, "A camera you add in Surveillance Station shows up on the screen by itself."));
+      body.push(el("button", { type: "button", class: "btn block", onclick: () => { d.list = null; d.tried = true; d.url = d.c.url; d.user = d.c.user; render(); } }, "Change the NAS or login"));
+    } else {
+      body.push(
+        field("NAS address", text(d.url || "", (v) => { d.url = v.trim(); }, { placeholder: d.c.url || "http://192.168.1.20:5000", inputmode: "url", autocapitalize: "off" }),
+          "The address you open DSM (the NAS's web page) at: port 5000, or 5001 for https."),
+        field("User name", text(d.user || "", (v) => { d.user = v.trim(); }, { placeholder: d.c.user || "opensky", autocapitalize: "off" }),
+          "Best a user just for OpenSky. Surveillance Station 9.2 and later need it to have the Manager role: Surveillance Station → User → Edit → Permissions. No 2-step verification."),
+        field("Password", el("input", { type: "password", class: "input", autocomplete: "off", value: d.pass || "", placeholder: d.c.set ? "Saved ✓ — type to replace" : "", oninput: (e) => { d.pass = e.target.value; } })),
+        el("button", { type: "button", class: "btn primary block", disabled: d.busy, onclick: () => run({ url: d.url || "", user: d.user || "", password: d.pass || "" }) }, d.busy ? "Connecting…" : "Connect"));
+    }
+    if (d.err) body.push(el("p", { class: "err" }, d.err));
+    return section("cameras", "cameras", "Cameras", "Live cameras from Synology Surveillance Station", ...body);
+  }
   function mealsCard() {
     const ensure = () => { if (!S.meals || typeof S.meals !== "object" || Array.isArray(S.meals)) S.meals = {}; return S.meals; };
     const M = S.meals && typeof S.meals === "object" ? S.meals : {};
@@ -880,8 +934,17 @@
     return box;
   }
 
+  // where a page goes when it's switched on: after the last page that comes before it in the usual order
+  // (Cameras after Weather), so it doesn't land at the very bottom
+  function defaultSpot(pages, k, order) {
+    const before = order.slice(0, Math.max(0, order.indexOf(k)));
+    let at = 0;
+    pages.forEach((p, i) => { if (before.includes(p)) at = i + 1; });
+    return at;
+  }
+
   function pagesCard() {
-    const names = { home: "Home", calendar: "Calendar", lists: "Lists", countdowns: "Countdowns", chores: "Chores", ...(S.meals && ["mealie", "local", "both"].includes(S.meals.provider) ? { meals: "Meals" } : {}), wordgame: "Games", weather: "Weather", timer: "Timer", music: "Music" };
+    const names = { home: "Home", calendar: "Calendar", lists: "Lists", countdowns: "Countdowns", chores: "Chores", ...(S.meals && ["mealie", "local", "both"].includes(S.meals.provider) ? { meals: "Meals" } : {}), wordgame: "Games", weather: "Weather", surveillance: "Cameras", timer: "Timer", music: "Music" };
     for (const [k, e] of Object.entries(S.embeds)) names[k] = (e && e.title) || k;
     const all = [...S.pages.filter((p) => names[p]), ...Object.keys(names).filter((k) => !S.pages.includes(k))];
     const box = el("div", { class: "rows" });
@@ -902,7 +965,7 @@
         on ? el("span", { class: "order" },
           el("button", { type: "button", class: "mini", "aria-label": "Up", disabled: i === 0, onclick: () => { S.pages.splice(i, 1); S.pages.splice(i - 1, 0, k); change(); render(); }, html: ICON.up }),
           el("button", { type: "button", class: "mini", "aria-label": "Down", disabled: i === S.pages.length - 1, onclick: () => { S.pages.splice(i, 1); S.pages.splice(i + 1, 0, k); change(); render(); }, html: ICON.down })) : null,
-        toggle(on, (v) => { if (v) S.pages.push(k); else if (S.pages.length > 1) S.pages.splice(S.pages.indexOf(k), 1); change(); render(); }, names[k])));
+        toggle(on, (v) => { if (v) S.pages.splice(defaultSpot(S.pages, k, Object.keys(names)), 0, k); else if (S.pages.length > 1) S.pages.splice(S.pages.indexOf(k), 1); change(); render(); }, names[k])));
     });
     return section("pages", "pages", "Pages", "The buttons down the left side, top to bottom. The first is where the screen goes back to when idle. In More puts a page in the More button at the bottom, with Settings and Sleep.", box);
   }
@@ -933,7 +996,7 @@
       err), [["Cancel", "", () => {}], ["Add", "primary", () => {
       let key = d.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "web";
       if (/^[^a-z]/.test(key)) key = `web-${key}`;
-      const reserved = ["home", "calendar", "lists", "countdowns", "chores", "meals", "wordgame", "weather", "timer", "music", "settings"];
+      const reserved = ["home", "calendar", "lists", "countdowns", "chores", "meals", "wordgame", "weather", "surveillance", "timer", "music", "settings"];
       while (S.embeds[key] || reserved.includes(key)) key += "-2";
       const bad = !d.title ? "Please give it a label" : !/^https?:\/\/\S+$/i.test(d.url) ? "The address starts with http:// or https://" : d.pin && !/^\d{4,8}$/.test(d.pin) ? "A PIN is 4 to 8 digits" : null;
       if (bad) { err.textContent = bad; return false; }

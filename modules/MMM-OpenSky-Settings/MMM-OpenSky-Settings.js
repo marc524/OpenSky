@@ -325,7 +325,10 @@ Module.register("MMM-OpenSky-Settings", {
     box.querySelectorAll(".ost-page").forEach((row) => {
       const k = row.dataset.page;
       row.querySelector(".ost-toggle").onclick = () => {
-        const pages = P.pages.includes(k) ? P.pages.filter((x) => x !== k) : [...P.pages, k];
+        // (switched on: after the last page that comes before it in the usual order, e.g. Cameras after Weather)
+        const order = Object.keys(P.names), before = order.slice(0, Math.max(0, order.indexOf(k)));
+        const at = P.pages.reduce((n, p, i) => (before.includes(p) ? i + 1 : n), 0);
+        const pages = P.pages.includes(k) ? P.pages.filter((x) => x !== k) : [...P.pages.slice(0, at), k, ...P.pages.slice(at)];
         if (!pages.length) return window.OpenSkyToast("Keep at least one page", "error");
         this.savePrefs({ pages });
       };

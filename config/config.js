@@ -51,6 +51,7 @@ const PAGE_INFO = {
   smarthome: { label: "Smart Home" },
   wordgame: { label: "Games", icon: "wordgame" },   // key kept for existing settings: Word Game, Connections, Strands, Quartiles
   weather: { label: "Weather", icon: "cloud" },
+  surveillance: { label: "Cameras", icon: "video" },
   timer: { label: "Timer" },
   music: { label: "Music" }
 };
@@ -271,6 +272,13 @@ const PAGES = {
   // fetch, so a change in Settings → Weather shows without a restart
   weather: () => [{
     module: "MMM-OpenSky-Weather",
+    position: "fullscreen_above",
+    config: {}
+  }],
+  // the cameras of a Synology Surveillance Station, live; the NAS login is in secrets.json → cameras and the helper reads
+  // it (and opensky.json → cameras.hide) on every look, so phone setup → Cameras needs no restart
+  surveillance: () => [{
+    module: "MMM-OpenSky-Surveillance",
     position: "fullscreen_above",
     config: {}
   }],

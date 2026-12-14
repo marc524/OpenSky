@@ -187,5 +187,12 @@ ok("31 Home lists: Show on Home off → home: false, Show on their Home off → 
   && !("home" in hlLists[2]) && !("personHome" in hlLists[3])
   && mod(hl, "MMM-OpenSky-Home").config.people.map((p) => p.name).join() === "Tess", hlLists);
 
+// Cameras: a page after Weather, labelled Cameras with the video camera icon; the NAS login stays in secrets.json
+const cam = build({ pages: ["home", "weather", "surveillance", "timer"] }, { cameras: { url: "http://192.0.2.7:5000", user: "testers-cam", password: "cam-pw-97531" } });
+const camTile = mod(cam, "MMM-OpenSky-Sidebar").config.pages.find((p) => p.key === "surveillance");
+ok("32 Cameras page: its module on page 3, the button labelled Cameras with the video camera icon, and no NAS address or login in the config",
+  JSON.stringify(mod(cam, "MMM-pages").config.modules[2]) === '["MMM-OpenSky-Surveillance"]' && camTile && camTile.index === 2 && camTile.label === "Cameras" && camTile.icon === "video"
+  && !/192\.0\.2\.7|testers-cam|cam-pw/.test(JSON.stringify(cam)), camTile);
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`SUMMARY pass=${passed} fail=${failed}`);

@@ -75,6 +75,7 @@ These are the buttons on the left, in this order. The first one is where the scr
 | `chores` | a card per person with today's chores, streaks and points (see [Chores](#chores)) |
 | `wordgame` | the **Games** page: the daily five-letter word puzzle, NYT's **Connections** and **Strands**, and **Quartiles**, each person with their own boards and stats (see [Games](#games)) |
 | `weather` | the full forecast: now, the next 24 hours, plan around it, this week, rain radar and up to 6 other cities ([Weather](#weather)) |
+| `surveillance` | the cameras of a Synology NAS (Surveillance Station), live; tap one to see it large (see [cameras.md](cameras.md)) |
 | `timer` | kitchen timers with a chime |
 | `music` | **add-on**: what's playing on the screen's speakers, with play / pause / skip and the volume — see [music.md](music.md) |
 
@@ -113,6 +114,7 @@ them and doesn't ask; picking another circle switches to them. Without People th
 
 ## Web pages on the screen (Smart Home, cameras…)
 Any web page can be a page of its own — a Home Assistant dashboard, a camera, a school portal, a recipe site.
+(Cameras on a Synology NAS have their own page: [cameras.md](cameras.md).)
 **Easiest:** Settings → Pages → **+ Add a web page** (or the phone page → Web pages): type a name and the address,
 pick an icon, optionally lock it with a PIN, then **Restart now**. Edit or remove it the same way. By hand:
 ```json

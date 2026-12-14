@@ -21,6 +21,8 @@
  *   Photos in the Pi's folder: GET /api/photos → {folder, photos: [{id, name, size}]} · GET /api/photos/<id> (the image)
  *     · POST /api/photos?name= (the raw image as the body) · POST /api/photos/delete {id}
  *   Mealie (meals, shopping lists): GET /api/mealie → {set, url} · POST /api/mealie/connect {url?, token?} → {shoppingLists, url}
+ *   Cameras (Synology Surveillance Station): GET /api/cameras → {set, url, user} · POST /api/cameras/connect {url?, user?, password?}
+ *     → {cameras: [{id, name, enabled}], url, user} (empty fields = the saved ones; new ones are saved when they work)
  *     (new address/token are checked and saved when they work; empty = the saved ones; the token never comes back)
  *   Countdown photos (lib/countdowns.js): POST /api/countdowns/photo?id=<countdown id> (the raw image as the body, or &from=
  *     <photo library id>) · POST /api/countdowns/photo/delete {id} · GET /api/countdowns/photo/<id>. The countdown itself is
@@ -40,6 +42,7 @@ const backup = require(path.join(global.root_path || process.cwd(), "modules", "
 const photos = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "photos.js"));
 const countdowns = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "countdowns.js"));
 const mealie = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "mealie.js"));
+const synology = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "synology.js"));
 const chores = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "chores.js"));
 const music = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "music.js"));
 
@@ -60,7 +63,7 @@ const STATIC = {
 };
 const CODE_MINUTES = 10, IDLE_MINUTES = 30;
 // secrets the phone may set (dotted paths under these)
-const SECRET_ROOTS = ["weather.openweathermap.", "lists.todoist.", "homeassistant.", "mealie.", "photos.immich.", "calendar.sources.", "calendar.caldav.", "embeds.", "chores."];
+const SECRET_ROOTS = ["weather.openweathermap.", "lists.todoist.", "homeassistant.", "mealie.", "photos.immich.", "calendar.sources.", "calendar.caldav.", "embeds.", "chores.", "cameras."];
 
 // the Music add-on's speakers, installed by `opensky addon music` (tests: OPENSKY_MUSIC_INSTALLED=spotify,airplay)
 function musicInstalled() {
@@ -483,6 +486,28 @@ module.exports = NodeHelper.create({
           console.log("[OpenSky] phone setup: connected to Mealie");
         }
         return this.send(res, 200, { ...r, url: creds.url.replace(/\/+$/, "") });
+      } catch (e) { return this.send(res, e.status === 502 ? 502 : e.status === 409 ? 409 : 400, { error: e.message }); }   // (never 401: the phone reads that as "not paired")
+    }
+
+    // Cameras: check a Synology NAS address + login (new ones are saved when they work; empty = the saved ones) → its cameras
+    if (url.pathname === "/api/cameras" && req.method === "GET") {
+      const c = readJson(SECRETS, {}).cameras || {};
+      return this.send(res, 200, { set: !!(c.url && c.user && c.password), url: c.url || "", user: c.user || "" });
+    }
+    if (url.pathname === "/api/cameras/connect" && req.method === "POST") {
+      const b = (await this.body(req)) || {};
+      const given = { url: String(b.url || "").trim(), user: String(b.user || "").trim(), password: String(b.password || "") };
+      try {
+        const saved = readJson(SECRETS, {}).cameras || {};
+        const creds = { url: given.url || saved.url, user: given.user || saved.user, password: given.password || saved.password };
+        const r = await synology.connect(creds);
+        if (given.url || given.user || given.password) {   // it works: keep it, so nothing has to be saved first
+          const cur = secretsForChange();
+          applySecret(cur, "cameras", { url: r.url, user: creds.user, password: creds.password });
+          writeJson(SECRETS, cur, 0o600);
+          console.log("[OpenSky] phone setup: connected to the cameras' NAS");
+        }
+        return this.send(res, 200, { cameras: r.cameras, url: r.url, user: creds.user });
       } catch (e) { return this.send(res, e.status === 502 ? 502 : e.status === 409 ? 409 : 400, { error: e.message }); }   // (never 401: the phone reads that as "not paired")
     }
 
