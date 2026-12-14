@@ -325,3 +325,31 @@
 .hd-saver-clock span { font-size: 26px; font-weight: 600; margin-top: 6px; }
 .hd-saver-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0 20%; color: #9ca3af; font-size: 24px; text-align: center; white-space: pre-line; }
 .hd-saver::after { content: ""; position: absolute; inset: 0; z-index: 3; background: #000; opacity: var(--hd-saver-dim, 0); pointer-events: none; transition: opacity .4s; }
+
+/* ---------- countdowns (above the lists): a trip, a birthday… in the event-pill colors (--evc-bg / --evc-bar) ----------
+   (From chelming/OpenSky, MIT.) */
+.hd-right > .hd-countdowns { flex: 0 0 auto; display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; }
+.hd-right > .hd-countdowns[hidden] { display: none; }
+.hd-countdowns .hd-card-head { margin-bottom: 0; }
+.hd-cd-row {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 44px; padding: 8px 14px 8px 8px; border: 0; border-radius: 18px; box-sizing: border-box;
+  background: var(--evc-bg, #ffc9a3); color: #1f2937; font: inherit; text-align: left; cursor: default;
+}
+button.hd-cd-row { cursor: pointer; }
+.hd-cd-pic {
+  position: relative; flex: 0 0 auto; width: 64px; height: 64px; border-radius: 14px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, .55); color: var(--evc-bar, #ec7a2c);
+}
+.hd-cd-pic .hd-icon { width: 30px; height: 30px; }
+.hd-cd-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hd-cd-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.hd-cd-text b { font-size: 22px; font-weight: 800; line-height: 1.15; letter-spacing: -.2px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hd-cd-text small { font-size: 14px; font-weight: 700; color: #4b5563; }
+.hd-cd-count {
+  flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 76px; padding: 6px 12px; border-radius: 999px;
+  background: rgba(255, 255, 255, .7); box-shadow: inset 0 0 0 2px var(--evc-bar, #ec7a2c); font-size: 18px; font-weight: 800; line-height: 1.1; white-space: nowrap;
+}
+.hd-cd-count b { font-size: 28px; font-weight: 800; line-height: 1; }
+.hd-cd-count small { font-size: 12px; font-weight: 700; color: #4b5563; }
+.hd-cd-today .hd-cd-count { background: var(--evc-bar, #ec7a2c); color: #1f2937; box-shadow: none; }   /* (dark text: white on the accent fails contrast) */
+.hd-cd-past { opacity: .7; }

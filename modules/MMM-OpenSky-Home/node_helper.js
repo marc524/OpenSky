@@ -3,16 +3,28 @@
  * - PHOTO_NEXT {to?} → PHOTO {photos: [{id, date, place, portrait}], to} | PHOTO_ERROR {message, to}
  *   (to: "saver" for the screensaver's photos, so the photo card and the screensaver each get their own)
  * - GET /opensky-photo/<id> → the image (ids are opaque; file paths, Immich keys and Flickr tokens never reach the screen)
+ * Countdowns card: CD_GET → CD_STATE {items, keepDays} (opensky.json → countdowns, lib/countdowns.js), and again after
+ *   every change made on the screen (the Countdowns page), so Home shows it without a restart.
+ * - GET /opensky-countdown/<id> → a countdown's photo (Home's card and the Countdowns page)
  */
 const NodeHelper = require("node_helper");
 const path = require("path");
 const lib = (f) => require(path.join(global.root_path, "modules", "opensky-lib", f));
 const { createPhotoSource } = lib("photos.js");
 const { secret } = lib("secrets.js");
+const countdowns = lib("countdowns.js");
 
 module.exports = NodeHelper.create({
   start() {
     this.source = null;
+    countdowns.bus.on("change", () => this.sendSocketNotification("CD_STATE", countdowns.list()));
+    this.expressApp.get("/opensky-countdown/:id", (req, res) => {
+      const img = countdowns.read(req.params.id);
+      if (!img) return res.sendStatus(404);
+      res.set("Content-Type", img.type);
+      res.set("Cache-Control", "no-cache");   // (a new photo from the phone keeps its address)
+      res.send(img.body);
+    });
     this.expressApp.get("/opensky-photo/:id", async (req, res) => {
       if (!this.source || !/^[A-Za-z0-9-]{8,64}$/.test(req.params.id)) return res.sendStatus(404);
       try {
@@ -28,6 +40,7 @@ module.exports = NodeHelper.create({
   },
 
   async socketNotificationReceived(n, p) {
+    if (n === "CD_GET") return this.sendSocketNotification("CD_STATE", countdowns.list());
     if (n === "PHOTO_INIT") {
       this.settings = p || {};
       this.source = createPhotoSource(this.settings, secret);

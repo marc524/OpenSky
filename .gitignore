@@ -17,6 +17,7 @@ config/device.json*
 config/wordgame.json*
 config/backup-status.json
 config/*.damaged-*
+config/countdown-photos/
 __pycache__/
 *.log
 

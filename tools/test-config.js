@@ -120,6 +120,20 @@ ok("21 Weather page: its module on page 2 and the sidebar button 2nd, labelled W
   JSON.stringify(mod(wx, "MMM-pages").config.modules) === JSON.stringify([["MMM-OpenSky-Home"], ["MMM-OpenSky-Weather"], ["MMM-OpenSky-Timer"]]) &&
   wxTile && wxTile.index === 1 && wxTile.label === "Weather" && wxTile.icon === "cloud", wxTile);
 
+// Countdowns: one list (opensky.json → countdowns) for Home's card and the page; config.js cleans it like lib/countdowns.js
+const cdSettings = { pages: ["home", "countdowns"], countdowns: { keepDays: 3, items: [
+  { id: "trip01", title: " Beach trip ", date: "2027-07-04", color: "teal", photo: true },
+  { id: "bday01", title: "Tess Tester", date: "2016-02-29", yearly: true, home: false },
+  { id: "../x", title: "Bad", date: "2027-01-01" }, { id: "bad002", title: "Bad date", date: "2027-02-30" }] } };
+const cdc = build(cdSettings);
+const cdHome = mod(cdc, "MMM-OpenSky-Home").config.countdowns, cdPage = mod(cdc, "MMM-OpenSky-CountdownsPage");
+const cdTile = mod(cdc, "MMM-OpenSky-Sidebar").config.pages.find((p) => p.key === "countdowns");
+ok("22 Countdowns: Home gets the list, keepDays and the page's index; the page its module and gift icon",
+  cdHome.page === 1 && cdHome.keepDays === 3 && cdPage && JSON.stringify(cdPage.config.items) === JSON.stringify(cdHome.items) && cdTile && cdTile.icon === "countdowns", cdHome);
+ok("23 config.js cleans the list exactly like lib/countdowns.js (bad ids and dates dropped)",
+  JSON.stringify(cdHome.items) === JSON.stringify(require("../lib/countdowns.js").clean(cdSettings).items) && cdHome.items.length === 2 && cdHome.items[0].title === "Beach trip", cdHome.items);
+ok("24 without the page: no See all target, no page module", (() => { const c = build({ pages: ["home"], countdowns: cdSettings.countdowns }); return mod(c, "MMM-OpenSky-Home").config.countdowns.page === null && !mod(c, "MMM-OpenSky-CountdownsPage"); })());
+
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`SUMMARY pass=${passed} fail=${failed}`);

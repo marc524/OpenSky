@@ -1,0 +1,62 @@
+/* MMM-OpenSky-CountdownsPage — big cards: photo, title, date, days to go (event-pill colors: --evc-bg / --evc-bar)
+   (From chelming/OpenSky, MIT: https://github.com/chelming/OpenSky) */
+
+.cp-root {
+  position: fixed;
+  top: var(--os-content-top, 92px);                          /* below the header bar */
+  bottom: var(--os-content-bottom, 22px);
+  left: var(--os-content-left, 112px);
+  right: var(--os-content-right, 24px);
+  display: flex; flex-direction: column;
+  padding: 18px 20px 20px; border-radius: 26px; box-sizing: border-box;
+  background: #fff; color: #1f2937; font-family: inherit;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 28px rgba(31, 41, 55, .07);
+}
+.cp-head {
+  text-transform: none; font-family: inherit; line-height: normal;   /* MagicMirror's main.css uppercases every <header> */
+  display: flex; align-items: center; gap: 14px; min-height: 44px; margin: 0 4px 14px; padding-bottom: 12px; border-bottom: 1px solid #374151;
+}
+.cp-title { display: inline-flex; align-items: center; gap: 10px; font-size: 26px; font-weight: 800; color: #1f2937; }
+.cp-title svg { width: 26px; height: 26px; color: var(--os-accent); }
+.cp-msg { margin: 6px 4px 12px; padding: 12px 16px; border-radius: 14px; background: #f3f4f6; color: #4b5563; font-size: 17px; }
+.cp-msg[hidden] { display: none; }
+
+.cp-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 16px; overflow-y: auto; overscroll-behavior: contain; }
+.cp-grid[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
+.cp-grid[data-count="2"], .cp-grid[data-count="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cp-card { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; border-radius: 22px; overflow: hidden; background: var(--evc-bg, #ffc9a3); }
+.cp-pic { position: relative; flex: 1 1 0; min-height: 90px; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, .5); color: var(--evc-bar, #ec7a2c); }
+.cp-pic svg { width: clamp(56px, 40%, 200px); height: auto; max-height: 60%; opacity: .55; }   /* (no photo: a big, soft gift fills the space) */
+.cp-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cp-body { flex: 0 0 auto; display: flex; align-items: center; gap: 14px; padding: 14px 18px 16px; }
+.cp-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cp-name { font-size: 28px; font-weight: 800; line-height: 1.15; letter-spacing: -.3px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cp-date { font-size: 16px; font-weight: 700; color: #4b5563; }
+.cp-count {
+  flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 110px; padding: 8px 16px; border-radius: 999px;
+  background: rgba(255, 255, 255, .7); box-shadow: inset 0 0 0 3px var(--evc-bar, #ec7a2c);
+}
+.cp-count b { font-size: 44px; font-weight: 800; line-height: 1; }
+.cp-count .cp-word { font-size: 24px; }
+.cp-count small { font-size: 14px; font-weight: 700; color: #4b5563; }
+.cp-today .cp-count { background: var(--evc-bar, #ec7a2c); box-shadow: none; color: #1f2937; }   /* (dark text: white on the accent fails contrast) */
+.cp-past { opacity: .75; }
+
+/* add / remove */
+.cp-add { margin-left: auto; min-height: 48px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--os-accent, #ff9f80); color: #fff; font: inherit; font-size: 17px; font-weight: 800; cursor: pointer; }
+.cp-x { position: absolute; top: 10px; right: 10px; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .8); color: #374151; font: inherit; font-size: 28px; line-height: 48px; cursor: pointer; }
+.cp-overlay { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; background: rgba(17, 24, 39, .45); }
+body.kb-open .cp-overlay { align-items: flex-start; padding-top: 32px; }   /* above the on-screen keyboard */
+.cp-modal { width: min(560px, 94vw); box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 24px; border-radius: 24px; background: #fff; color: #1f2937; text-align: left; box-shadow: 0 24px 60px rgba(0, 0, 0, .25); }
+.cp-modal-title { margin: 0; font-size: 26px; font-weight: 800; color: #1f2937; text-transform: none; font-family: inherit; border: 0; }
+.cp-modal-text { margin: 0; font-size: 22px; overflow-wrap: anywhere; }
+.cp-input { width: 100%; box-sizing: border-box; height: 60px; padding: 0 16px; border: 2px solid #e5e7eb; border-radius: 16px; font: inherit; font-size: 22px; color: #1f2937; background: #fff; }
+.cp-input:focus { outline: none; border-color: var(--os-accent, #ff9f80); }
+.cp-yearly { display: flex; align-items: center; gap: 12px; min-height: 48px; font-size: 20px; font-weight: 700; }
+.cp-yearly input { width: 28px; height: 28px; accent-color: var(--os-accent, #ff9f80); }
+.cp-err { margin: 0; color: #b91c1c; font-size: 17px; font-weight: 700; }
+.cp-err[hidden] { display: none; }
+.cp-buttons { display: flex; justify-content: flex-end; gap: 12px; }
+.cp-btn { min-height: 56px; min-width: 120px; padding: 0 24px; border: 0; border-radius: 16px; cursor: pointer; background: #f3f4f6; color: #374151; font: inherit; font-size: 19px; font-weight: 800; }
+.cp-btn.cp-primary { background: var(--os-accent, #ff9f80); color: #fff; }
+.cp-btn.cp-danger { background: #fee2e2; color: #b91c1c; }

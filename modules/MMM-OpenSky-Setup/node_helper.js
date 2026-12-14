@@ -20,6 +20,9 @@
  *   GET /api/music/speakers → {speakers: [{id, name, state}]} (Home Assistant media players, for the Music page)
  *   Photos in the Pi's folder: GET /api/photos → {folder, photos: [{id, name, size}]} · GET /api/photos/<id> (the image)
  *     · POST /api/photos?name= (the raw image as the body) · POST /api/photos/delete {id}
+ *   Countdown photos (lib/countdowns.js): POST /api/countdowns/photo?id=<countdown id> (the raw image as the body, or &from=
+ *     <photo library id>) · POST /api/countdowns/photo/delete {id} · GET /api/countdowns/photo/<id>. The countdown itself is
+ *     saved with the rest of opensky.json.
  *   GET /api/backup[?secrets=1] (a download: settings + on-device data, passwords only when asked) · POST /api/restore {backup}
  */
 const NodeHelper = require("node_helper");
@@ -33,6 +36,7 @@ const google = require(path.join(global.root_path || process.cwd(), "modules", "
 const flickr = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "flickr.js"));
 const backup = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "backup.js"));
 const photos = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "photos.js"));
+const countdowns = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "countdowns.js"));
 const music = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "music.js"));
 
 const DRY = process.env.OPENSKY_DRY_RUN === "1";
@@ -222,7 +226,7 @@ module.exports = NodeHelper.create({
   rawBody(req, limit) {
     return new Promise((resolve, reject) => {
       let size = 0; const chunks = [];
-      req.on("data", (c) => { size += c.length; if (size > limit) { reject(Object.assign(new Error("That photo is too big (40 MB at most)"), { status: 413 })); req.destroy(); } else chunks.push(c); });
+      req.on("data", (c) => { size += c.length; if (size > limit) { reject(Object.assign(new Error(`That photo is too big (${Math.round(limit / 1048576)} MB at most)`), { status: 413 })); req.destroy(); } else chunks.push(c); });
       req.on("end", () => resolve(Buffer.concat(chunks)));
       req.on("error", reject);
     });
@@ -425,6 +429,38 @@ module.exports = NodeHelper.create({
         const ext = path.extname(p.file).toLowerCase();
         return this.send(res, 200, await fs.promises.readFile(p.file), { "Content-Type": ext === ".png" ? "image/png" : ext === ".webp" ? "image/webp" : "image/jpeg", "Cache-Control": "private, max-age=300" });
       }
+    }
+
+    // a countdown's photo: set right away (the countdown itself is saved with everything else on Finish)
+    if (url.pathname.startsWith("/api/countdowns/photo")) {
+      const id = String(url.searchParams.get("id") || "");
+      if (url.pathname === "/api/countdowns/photo" && req.method === "POST") {
+        try {
+          const from = url.searchParams.get("from");
+          if (from) {
+            const p = /^[0-9a-f]{20}$/.test(from) ? photos.findInFolder(readJson(SETTINGS, {}).photos || {}, from) : null;
+            if (!p) return this.send(res, 404, { error: "That photo isn't in the photo library any more" });
+            countdowns.copyFrom(id, p.file);
+          } else countdowns.save(id, await this.rawBody(req, countdowns.MAX_BYTES));
+          console.log("[OpenSky] phone setup: a countdown photo was set");
+          return this.send(res, 200, { ok: true });
+        } catch (e) {
+          if (!e.status) console.error(`[OpenSky] setup: countdown photo not saved: ${e.message}`);
+          return this.send(res, e.status || 500, { error: e.status ? e.message : "Couldn't save that photo on the Pi" });
+        }
+      }
+      if (url.pathname === "/api/countdowns/photo/delete" && req.method === "POST") {
+        const b = await this.body(req);
+        countdowns.removePhoto(String((b && b.id) || ""));
+        return this.send(res, 200, { ok: true });
+      }
+      const m = url.pathname.match(/^\/api\/countdowns\/photo\/([a-z0-9]{4,24})$/);
+      if (m && req.method === "GET") {
+        const img = countdowns.read(m[1]);
+        if (!img) return this.send(res, 404, { error: "Not found" });
+        return this.send(res, 200, img.body, { "Content-Type": img.type, "Cache-Control": "private, no-cache" });
+      }
+      return this.send(res, 404, { error: "Not found" });
     }
 
     if (url.pathname === "/api/backup" && req.method === "GET") {

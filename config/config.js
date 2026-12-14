@@ -45,6 +45,7 @@ const PAGE_INFO = {
   home: { label: "Home" },
   calendar: { label: "Calendar" },
   lists: { label: "Lists" },
+  countdowns: { label: "Countdowns", icon: "countdowns" },
   smarthome: { label: "Smart Home" },
   wordgame: { label: "Word Game" },
   weather: { label: "Weather", icon: "cloud" },
@@ -70,6 +71,22 @@ function pickupSchedule(p) {
 
 // A folder setting may be relative to the settings file (e.g. the test fixture's "photos")
 const folderPath = (f) => (!f ? null : /^[~/]/.test(f) ? f : path.join(settingsDir || CONFIG_DIR, f));
+
+// Countdowns: a trip, a birthday or a big day with days to go, a title and a photo. opensky.json → countdowns:
+// { keepDays, items: [{ id, title, date, yearly?, color?, photo?, home? }] }. A card on Home (the ones with home !== false)
+// and the Countdowns page ("countdowns" in pages). These are the start-up values: after a change on the screen both get the
+// new list from their node helpers, without a restart. The same rules as lib/countdowns.js clean() (test-config checks).
+const countdowns = (() => {
+  const cd = (s.countdowns && typeof s.countdowns === "object" && !Array.isArray(s.countdowns)) ? s.countdowns : {};
+  const validDate = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || "")); if (!m) return false; const d = new Date(+m[1], +m[2] - 1, +m[3]); return d.getFullYear() === +m[1] && d.getMonth() === +m[2] - 1 && d.getDate() === +m[3]; };
+  const items = (Array.isArray(cd.items) ? cd.items : [])
+    .filter((c) => c && /^[a-z0-9]{4,24}$/.test(String(c.id)) && String(c.title == null ? "" : c.title).trim() && validDate(c.date))
+    .filter((c, i, all) => all.findIndex((q) => q.id === c.id) === i).slice(0, 24)
+    .map((c) => ({ id: String(c.id), title: String(c.title).trim().slice(0, 60), date: String(c.date), yearly: c.yearly === true,
+      photo: c.photo === true, color: /^[a-z]+$|^#[0-9a-f]{6}$/i.test(String(c.color || "")) ? String(c.color) : "orange", home: c.home !== false }));
+  const keepDays = Number.isFinite(Number(cd.keepDays)) ? Math.min(365, Math.max(0, Math.round(Number(cd.keepDays)))) : 0;
+  return { items, keepDays };
+})();
 
 // Calendar sources (a module with no screen of its own; any page can use the events)
 const cal = s.calendar || {};
@@ -144,6 +161,7 @@ const PAGES = {
     position: "fullscreen_above",
     config: {
       listsPage: pages.indexOf("lists") >= 0 ? pages.indexOf("lists") : null,
+      countdowns: { items: countdowns.items, keepDays: countdowns.keepDays, page: pages.indexOf("countdowns") >= 0 ? pages.indexOf("countdowns") : null },
       canAddEvents,
       maxEventsPerDay: 4,
       eventColors: (s.calendar && s.calendar.colors) || null,
@@ -175,6 +193,11 @@ const PAGES = {
       source: (s.wordgame && s.wordgame.source === "opensky") ? "opensky" : "nyt",
       extraWords: (s.wordgame && Array.isArray(s.wordgame.extraWords)) ? s.wordgame.extraWords : []
     }
+  }],
+  countdowns: () => [{
+    module: "MMM-OpenSky-CountdownsPage",
+    position: "fullscreen_above",
+    config: { items: countdowns.items, keepDays: countdowns.keepDays, firstDayOfWeek: locale.firstDayOfWeek === 1 ? 1 : 0 }
   }],
   // the full forecast + other cities; its settings (weather.page, weather.cities) are read by its node helper on every
   // fetch, so a change in Settings → Weather shows without a restart

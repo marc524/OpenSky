@@ -171,6 +171,29 @@ function burst(n) {
     r.status === 200 && !fsec.photos.flickr.token && !fsec.photos.flickr.tokenSecret && fsec.photos.flickr.apiKey === KEY && !(await call("GET", "/api/flickr", undefined, as)).body.signedIn, fsec.photos.flickr && Object.keys(fsec.photos.flickr));
   fake.close();
 
+  // 23-26 countdown photos: set from the phone (raw or from the photo library), shown, removed
+  process.env.OPENSKY_COUNTDOWN_PHOTOS = path.join(tmp, "countdown-photos");
+  const cdPost = (q, buf, hdr = as) => new Promise((resolve) => {
+    const rq = http.request({ host: "127.0.0.1", port, path: `/api/countdowns/photo?${q}`, method: "POST", headers: { Host: "localhost", "X-OpenSky": "1", "Content-Length": buf.length, ...hdr } }, (res) => {
+      let d = ""; res.on("data", (c) => { d += c; }); res.on("end", () => resolve({ status: res.statusCode, body: JSON.parse(d || "{}") }));
+    });
+    rq.end(buf);
+  });
+  r = await cdPost("id=trip01", jpeg);
+  ok("23 countdown photo: a phone sets one; it can be shown", r.status === 200 && (await call("GET", "/api/countdowns/photo/trip01", undefined, as)).status === 200, r.body);
+  ok("24 countdown photo: not a picture, a bad id or an unpaired phone → refused",
+    (await cdPost("id=trip01", Buffer.from("just text"))).status === 400 && (await cdPost("id=..%2Fx", jpeg)).status === 400 && (await cdPost("id=trip03", jpeg, {})).status === 401
+    && (await call("GET", "/api/countdowns/photo/trip03", undefined, as)).status === 404);
+  fs.mkdirSync(pics, { recursive: true });
+  fs.copyFileSync(path.join(REPO, "tools", "fixtures", "photos", "landscape-2.jpg"), path.join(pics, "Lake.jpg"));
+  fs.writeFileSync(process.env.OPENSKY_SETTINGS, JSON.stringify({ photos: { folder: pics } }));
+  const lib1 = (await call("GET", "/api/photos", undefined, as)).body.photos[0];
+  r = await cdPost(`id=trip02&from=${lib1.id}`, Buffer.alloc(0));
+  ok("25 countdown photo: one from the photo library is copied (an unknown one → 404)",
+    r.status === 200 && (await call("GET", "/api/countdowns/photo/trip02", undefined, as)).status === 200 && (await cdPost("id=trip02&from=00000000000000000000", Buffer.alloc(0))).status === 404, r.body);
+  r = await call("POST", "/api/countdowns/photo/delete", { id: "trip01" }, as);
+  ok("26 countdown photo: removed", r.status === 200 && (await call("GET", "/api/countdowns/photo/trip01", undefined, as)).status === 404);
+
   h.stopServer("test over");
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(`SUMMARY pass=${passed} fail=${failed}`);

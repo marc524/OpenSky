@@ -12,6 +12,9 @@
  *   (an item with done: true is shown checked — e.g. while its Undo is offered).
  *   "Add item" → OPENSKY_LIST_ADD {source, listId}; circle → OPENSKY_LIST_CHECK {source, listId, item, el};
  *   text → OPENSKY_LIST_EDIT {source, listId, item}. No lists → the photo card takes the whole right side.
+ * Countdowns card (above the lists): the nearest two from opensky.json → countdowns (lib/client/countdowns.js; only those with
+ *   home !== false): photo, title, date, days to go; hidden when none is current. Tap one (or "See all") → the Countdowns page.
+ *   The list comes from the config at start, then from the node helper (CD_STATE) after any change made on the screen.
  * Photo card: a folder / USB stick (default), Immich or Flickr, via the node helper (/opensky-photo/<id>).
  *   Crossfades every photos.intervalSeconds, tap = next, pauses while another page is shown.
  * Screensaver: after screensaverMinutes without a touch (Settings → "Photo screensaver"; 0 = off) the same photos
@@ -21,6 +24,7 @@
 Module.register("MMM-OpenSky-Home", {
   defaults: {
     listsPage: null,
+    countdowns: { items: [], keepDays: 0, page: null },   // opensky.json → countdowns; page = MMM-pages index of the Countdowns page
     calendarAlertAfter: 2 * 60 * 1000,   // show "<calendar> isn't loading" after this long             // MMM-pages index of the Lists page ("See all"); null = no button
     canAddEvents: false,         // true when an event editor module is installed
     maxEventsPerDay: 4,
@@ -31,7 +35,7 @@ Module.register("MMM-OpenSky-Home", {
   },
 
   getStyles() { return ["modules/opensky-lib/client/list-columns.css", "MMM-OpenSky-Home.css"]; },
-  getScripts() { return ["modules/opensky-lib/client/opensky-client.js", "modules/opensky-lib/client/pickup.js"]; },
+  getScripts() { return ["modules/opensky-lib/client/opensky-client.js", "modules/opensky-lib/client/pickup.js", "modules/opensky-lib/client/countdowns.js"]; },
 
   start() {
     setInterval(() => this.checkSaver(), 5 * 1000);
@@ -42,7 +46,7 @@ Module.register("MMM-OpenSky-Home", {
     this.lastDay = new Date().toDateString();
     setInterval(() => {          // midnight: back to this week
       const today = new Date().toDateString();
-      if (today !== this.lastDay) { this.lastDay = today; this.weekOffset = 0; this.render(); }
+      if (today !== this.lastDay) { this.lastDay = today; this.weekOffset = 0; this.render(); this.renderCountdowns(); }
       else if (this.overCount() !== this.drawnOver) this.renderCalendar();   // an event just ended: make room for the next
     }, 60 * 1000);
   },
@@ -130,6 +134,7 @@ Module.register("MMM-OpenSky-Home", {
         <div class="hd-week"></div>
       </section>
       <div class="hd-right">
+        <section class="hd-card hd-countdowns" aria-label="Countdowns" hidden></section>
         <section class="hd-card hd-lists" hidden>
           <header class="hd-card-head">
             <span class="hd-card-label">${this.icon("list")} Lists</span>
@@ -146,12 +151,13 @@ Module.register("MMM-OpenSky-Home", {
     root.querySelector(".hd-today").onclick = () => { this.weekOffset = 0; this.renderCalendar(); };
     const add = root.querySelector(".hd-add");
     if (add) add.onclick = () => this.sendNotification("CALENDAR_ADD_EVENT", { date: new Date() });
-    const seeAll = root.querySelector(".hd-see-all");
+    const seeAll = root.querySelector(".hd-lists .hd-see-all");
     if (seeAll) seeAll.onclick = () => this.sendNotification("PAGE_CHANGED", this.config.listsPage);
     const photo = root.querySelector(".hd-photo");
     if (photo) photo.onclick = () => { this.nextPhoto(); this.startPhotos(true); };   // tap = next (restarts the interval)
     this.root = root;
-    setTimeout(() => this.render(), 0);
+    this.sendSocketNotification("CD_GET");
+    setTimeout(() => { this.render(); this.renderCountdowns(); }, 0);
     return root;
   },
 
@@ -180,6 +186,10 @@ Module.register("MMM-OpenSky-Home", {
   },
 
   socketNotificationReceived(n, p) {
+    if (n === "CD_STATE" && p) {   // the countdowns changed on the screen (or Home just asked)
+      this.config.countdowns = { ...this.config.countdowns, items: Array.isArray(p.items) ? p.items : [], keepDays: p.keepDays || 0 };
+      return this.renderCountdowns();
+    }
     if (p && p.to === "saver") {   // the screensaver's own photos (the card's keep their own turn)
       this.saverPending = 0;
       if (!this.saver) return;
@@ -193,6 +203,56 @@ Module.register("MMM-OpenSky-Home", {
       const msg = this.root && this.root.querySelector(".hd-photo-msg");
       if (msg && p && p.message) msg.textContent = p.message;   // e.g. "Add photos to ~/Pictures …"
     }
+  },
+
+  /* ======================= countdowns (a trip, a birthday… : days to go, title, photo) =======================
+   (From chelming/OpenSky, MIT; here without the portrait banner.) */
+  renderCountdowns() {
+    const card = this.root && this.root.querySelector(".hd-countdowns");
+    const C = window.OpenSkyCountdowns, E = window.OpenSkyEventColors;
+    if (!card || !C) return;
+    const cfg = this.config.countdowns || {}, now = new Date();
+    const all = C.visible((cfg.items || []).filter((c) => c.home !== false), now, cfg.keepDays), shown = all.slice(0, 2);
+    const page = Number.isInteger(cfg.page) ? cfg.page : null;
+    const key = JSON.stringify([shown.map((c) => [c.id, c.title, c.days, c.photo, c.color]), all.length, page, now.toDateString()]);
+    if (key === this._cdKey) return;   // (unchanged: don't redraw, the pictures would flicker)
+    this._cdKey = key;
+    card.hidden = !shown.length;
+    const head = document.createElement("header");
+    head.className = "hd-card-head";
+    const label = document.createElement("span"); label.className = "hd-card-label"; label.innerHTML = this.icon("gift");
+    label.append(document.createTextNode(" Countdowns"));
+    head.append(label);
+    if (page !== null && all.length > shown.length) {
+      const b = document.createElement("button"); b.className = "hd-see-all"; b.innerHTML = `See all ${this.icon("right")}`;
+      b.onclick = () => this.sendNotification("PAGE_CHANGED", page);
+      head.append(b);
+    }
+    const rows = shown.map((c) => {
+      const r = document.createElement(page !== null ? "button" : "div");
+      r.className = "hd-cd-row" + (c.days < 0 ? " hd-cd-past" : c.days === 0 ? " hd-cd-today" : "");
+      if (page !== null) { r.type = "button"; r.onclick = () => this.sendNotification("PAGE_CHANGED", page); }
+      const [bg, bar] = E ? E.pair(c.color) : ["#ffc9a3", "#ec7a2c"];
+      r.style.setProperty("--evc-bg", bg); r.style.setProperty("--evc-bar", bar);
+      const pic = document.createElement("span"); pic.className = "hd-cd-pic";
+      pic.innerHTML = this.icon("gift");
+      if (c.photo) { const im = document.createElement("img"); im.alt = ""; im.src = `/opensky-countdown/${encodeURIComponent(c.id)}`; im.onerror = () => im.remove(); pic.append(im); }
+      const t = document.createElement("span"); t.className = "hd-cd-text";
+      const name = document.createElement("b"); name.textContent = c.title;   // (text, never HTML)
+      const when = document.createElement("small");
+      when.textContent = new Date(now.getFullYear(), now.getMonth(), now.getDate() + c.days, 12).toLocaleDateString(this.locale(), { weekday: "short", month: "short", day: "numeric" });
+      t.append(name, when);
+      const n = document.createElement("span"); n.className = "hd-cd-count";
+      if (Math.abs(c.days) > 1) {
+        const big = document.createElement("b"); big.textContent = String(Math.abs(c.days));
+        const u = document.createElement("small"); u.textContent = c.days > 0 ? "days to go" : "days ago";
+        n.append(big, u);
+      } else n.textContent = C.label(c.days).replace(/!$/, "");
+      r.append(pic, t, n);
+      r.setAttribute("aria-label", `${c.title}, ${C.label(c.days)}`);
+      return r;
+    });
+    card.replaceChildren(head, ...rows);
   },
 
   /* ======================= screensaver ======================= */
@@ -523,6 +583,7 @@ Module.register("MMM-OpenSky-Home", {
       calendar: `<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>`,
       list: `<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>`,
       image: `<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>`,
+      gift: `<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>`,
       left: `<path d="M15 5l-7 7 7 7"/>`, right: `<path d="M9 5l7 7-7 7"/>`, plus: `<path d="M12 5v14M5 12h14"/>`
     }[name];
     return `<svg class="hd-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;

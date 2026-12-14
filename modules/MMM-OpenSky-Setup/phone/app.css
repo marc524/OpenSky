@@ -157,6 +157,10 @@ details.help p { margin: 10px 0 0; }
 .btn.block { display: flex; align-items: center; justify-content: center; width: 100%; margin-top: 10px; text-decoration: none; }
 .line.top { margin: 0 0 6px; padding: 0 0 14px; border-top: 0; border-bottom: 1px solid var(--line); }
 .hidden-file { display: none; }
+/* a countdown's photo: preview + From this phone / From the photo library / Remove photo */
+.photo-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.photo-row [hidden] { display: none; }
+.cd-prev { width: 84px; height: 56px; border-radius: 12px; background: #ddd center/cover no-repeat; flex: none; }
 
 /* Google sign-in */
 .gbox { margin-bottom: 14px; }

@@ -70,6 +70,7 @@ These are the buttons on the left, in this order. The first one is where the scr
 | `home` | the week ahead, your lists and a photo |
 | `calendar` | month view (two weeks / one week from its toolbar), tap a day or event to see or edit it |
 | `lists` | every list side by side, each one scrolls (Home shows the first three) |
+| `countdowns` | every countdown large, with its photo; add or remove them right there ([Countdowns](#countdowns)) |
 | `wordgame` | a daily five-letter word puzzle for the whole family (one shared board a day, family stats) |
 | `weather` | the full forecast: now, the next hours, the next 8 days, and up to 6 other cities ([Weather](#weather)) |
 | `timer` | kitchen timers with a chime |
@@ -227,6 +228,30 @@ In `opensky.json`: `{ "name": "Shared", "type": "caldav", "color": "green" }`. T
   (the built-in Shopping List, Local To-do, Google Tasks or others connected to HA). Put your HA address and a
   long-lived access token (HA → your profile → Security) in `secrets.json → homeassistant.url / .token`.
 - Home shows the first three lists; the **Lists** page shows them all (`columns` fit across, more scroll sideways). Tap **Add item** to add, tap the circle to check off (with Undo), or tap an item to edit or delete it.
+
+## Countdowns
+
+Days to go until a trip, a birthday or a big day, with a title and a photo. Home shows the nearest two in a card above
+the lists (tap one for the Countdowns page, if it's on); the **Countdowns** page shows them all. A date that has passed
+hides after `keepDays`; one marked "every year" counts to its next date instead.
+
+- **From your phone** (Set up from your phone → Countdowns): add, change or remove them; pick a color, a photo (from the
+  phone or the photo library), and whether it shows on Home. Saved on Finish.
+- **On the screen** (the Countdowns page): **+ Add countdown** (a name, a date, every year or not) and × to remove one.
+  This needs no restart: Home and the page change at once.
+
+```json
+"countdowns": {
+  "keepDays": 0,
+  "items": [
+    { "id": "cbeach01", "title": "Beach trip", "date": "2027-07-04", "color": "teal", "photo": true },
+    { "id": "cgran001", "title": "Grandma's birthday", "date": "1950-03-10", "yearly": true, "home": false }
+  ]
+}
+```
+
+`id` is 4–24 lowercase letters and digits; `color` is a color name from the calendar palette or `#rrggbb`; `keepDays`
+is 0–365; at most 24. Photos are kept in `config/countdown-photos/` (named after the id).
 
 ## Photos
 ```json
