@@ -101,6 +101,12 @@ ok("18 the Pi's rule (lib/accent.js) and the screen/phone's (OpenSkyAccent) agre
   SA.light("#fff4cc") && SA.light("#ffffff") && !SA.light("#e8663f") && !SA.light("#1d4ed8"));
 delete global.window; delete global.document;
 
+// Flickr: the chosen albums' ids reach the Home module; the key and the sign-in never do
+const fl = mod(build({ photos: { provider: "flickr", albums: [{ id: "72157001", title: "Beach" }, "72157002", { id: "x/../y" }] } },
+  { photos: { flickr: { apiKey: "flk-key-testers", apiSecret: "flk-sec-testers", token: "flk-tok-testers", tokenSecret: "flk-ts-testers" } } }), "MMM-OpenSky-Home").config.photos;
+ok("19 Flickr: album ids reach the photo card (anything else dropped); the key and tokens stay out of the config",
+  fl.provider === "flickr" && JSON.stringify(fl.albums) === '["72157001","72157002"]' && !/flk-/.test(JSON.stringify(build({ photos: { provider: "flickr" } }, { photos: { flickr: { token: "flk-tok-testers" } } }))), fl.albums);
+
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`SUMMARY pass=${passed} fail=${failed}`);

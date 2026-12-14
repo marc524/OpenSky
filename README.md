@@ -27,7 +27,7 @@ timers, photos, weather and smart-home controls on one screen. Built on [MagicMi
 - **Home:** the week ahead with everyone's events in their colors, weather, trash-day icons, your lists and a photo.
 - **Calendar:** month / two-week / week view; tap to see, add, edit or delete events.
 - **Lists:** to-dos and groceries — kept on the Pi, or in Todoist. Check off with Undo.
-- **Timer**, holiday & birthday countdown, your team's game day, sleep button, photos from your phone, a folder, a USB stick or Immich.
+- **Timer**, holiday & birthday countdown, your team's game day, sleep button, photos from your phone, a folder, a USB stick, Immich or Flickr.
 - Works with Google, Outlook, iCloud, Fastmail, Nextcloud or any calendar link — or no account at all.
 - **Add-on — Music:** the screen becomes an AirPlay and Spotify speaker, with a Music page
   ([docs/music.md](docs/music.md)): `opensky addon music`.

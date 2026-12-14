@@ -224,6 +224,9 @@ In `opensky.json`: `{ "name": "Shared", "type": "caldav", "color": "green" }`. T
 - Two portrait photos are shown side by side. The date a photo was taken is shown when the photo has it.
 - **Immich** (your own photo server): `"provider": "immich", "url": "http://192.168.1.20:2283"`. Put an API key in
   `secrets.json → photos.immich.apiKey`; create it in Immich under Account Settings → *API Keys*.
+- **Flickr** (private photos too): `"provider": "flickr", "albums": [{ "id": "72157…", "title": "Summer" }]`, or no `albums`
+  for the whole photostream. Sign in from your phone: Set up from your phone → **Photos** → *Flickr* (a free Flickr key, once),
+  then pick albums there. The key and sign-in are kept in `secrets.json → photos.flickr`. See [flickr.md](flickr.md).
 - `"enabled": false`: no photo card.
 
 ## Trash and recycling day

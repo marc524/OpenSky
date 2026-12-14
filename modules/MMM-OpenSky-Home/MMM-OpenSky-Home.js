@@ -12,7 +12,7 @@
  *   (an item with done: true is shown checked — e.g. while its Undo is offered).
  *   "Add item" → OPENSKY_LIST_ADD {source, listId}; circle → OPENSKY_LIST_CHECK {source, listId, item, el};
  *   text → OPENSKY_LIST_EDIT {source, listId, item}. No lists → the photo card takes the whole right side.
- * Photo card: a folder / USB stick (default) or Immich, via the node helper (/opensky-photo/<id>).
+ * Photo card: a folder / USB stick (default), Immich or Flickr, via the node helper (/opensky-photo/<id>).
  *   Crossfades every photos.intervalSeconds, tap = next, pauses while another page is shown.
  */
 Module.register("MMM-OpenSky-Home", {
@@ -156,7 +156,7 @@ Module.register("MMM-OpenSky-Home", {
     if (!this.photoInit) {
       this.photoInit = true;
       const p = this.config.photos;
-      this.sendSocketNotification("PHOTO_INIT", { provider: p.provider, folder: p.folder, usb: p.usb, url: p.url });
+      this.sendSocketNotification("PHOTO_INIT", { provider: p.provider, folder: p.folder, usb: p.usb, url: p.url, albums: p.albums });
     }
     if (this.photoTimer && !restart) return;
     clearInterval(this.photoTimer);

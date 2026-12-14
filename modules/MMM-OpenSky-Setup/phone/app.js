@@ -492,9 +492,64 @@
     return box;
   }
 
+  // Flickr: sign in once (guided; the key, secret and tokens stay on the Pi), then all photos or chosen albums
+  const flickrState = { s: null, url: "", key: "", secret: "", code: "", busy: false, err: "", albums: null, which: null };
+  function flickrBox(P, redraw) {
+    const F = flickrState;
+    const box = el("div", { class: "gbox" });
+    const run = async (fn) => { F.busy = true; F.err = ""; redraw(); try { await fn(); } catch (e) { F.err = e.message; } F.busy = false; redraw(); };
+    if (!F.s) {
+      box.append(el("p", { class: "hint" }, "Checking Flickr…"));
+      api("GET", "/api/flickr").then((st) => { F.s = st; redraw(); }, (e) => { F.err = e.message; F.s = { keySet: false, signedIn: false }; redraw(); });
+      return box;
+    }
+    if (F.s.signedIn) {
+      if (!F.albums && !F.busy && !F.err) run(async () => { F.albums = (await api("GET", "/api/flickr/albums")).albums; });
+      const chosen = Array.isArray(P.albums) ? P.albums : [];
+      const which = F.which || (chosen.length ? "albums" : "all");
+      box.append(el("p", { class: "good-note" }, `Signed in to Flickr${F.s.username ? ` as ${F.s.username}` : ""} ✓`),
+        field("Show", seg([["all", "All my photos"], ["albums", "Chosen albums"]], which, (v) => { F.which = v; if (v === "all") { P.albums = []; change(); } redraw(); }),
+          "Private photos and albums too. OpenSky can only look; it never changes anything on Flickr."));
+      if (which === "albums") {
+        if (!F.albums) box.append(el("p", { class: "hint" }, F.busy ? "Loading your albums…" : ""));
+        else if (!F.albums.length) box.append(el("p", { class: "hint" }, "This Flickr account has no albums yet. “All my photos” shows everything."));
+        else {
+          F.albums.forEach((a) => {
+            const on = chosen.some((c) => String((c && c.id) || c) === a.id);
+            box.append(el("div", { class: "line" }, el("span", {}, el("b", {}, a.title), el("small", {}, `${a.count} photo${a.count === 1 ? "" : "s"}`)),
+              toggle(on, (v) => { const rest = (P.albums || []).filter((c) => String((c && c.id) || c) !== a.id); P.albums = v ? [...rest, { id: a.id, title: a.title }] : rest; change(); }, a.title)));
+          });
+          if (!chosen.length) box.append(el("p", { class: "hint" }, "Switch on one or more albums. Until you do, all your photos show."));
+        }
+      }
+      box.append(el("button", { type: "button", class: "btn small", disabled: F.busy, onclick: () => run(async () => { await api("POST", "/api/flickr/signout", {}); F.s = { ...F.s, signedIn: false, username: "" }; F.url = ""; F.albums = null; }) }, "Sign out of Flickr"));
+    } else {
+      box.append(el("details", { class: "help", open: !F.s.keySet },
+        el("summary", {}, "First: your own Flickr key (once, about 2 minutes)"),
+        el("ol", { class: "steps" },
+          el("li", {}, "Sign in to Flickr and open ", el("a", { href: "https://www.flickr.com/services/apps/create/apply/", target: "_blank", rel: "noopener" }, "flickr.com/services/apps/create"), "."),
+          el("li", {}, "Choose “Apply for a non-commercial key”. Name it OpenSky, describe it as a family photo slideshow, and submit."),
+          el("li", {}, "Copy the Key and the Secret it shows into the boxes below.")),
+        el("p", {}, "More detail: ", el("a", { href: "https://github.com/CosmoJM/OpenSky/blob/main/docs/flickr.md", target: "_blank", rel: "noopener" }, "the Flickr setup guide"), ".")));
+      if (!F.s.keySet) box.append(
+        field("Key", text(F.key, (v) => { F.key = v.trim(); }, { placeholder: "32 letters and digits", autocapitalize: "off" })),
+        field("Secret", el("input", { type: "password", class: "input", autocomplete: "off", value: F.secret, oninput: (e) => { F.secret = e.target.value.trim(); } })));
+      if (!F.url) {
+        box.append(el("button", { type: "button", class: "btn primary block", disabled: F.busy, onclick: () => run(async () => { F.url = (await api("POST", "/api/flickr/start", F.s.keySet ? {} : { apiKey: F.key, apiSecret: F.secret })).url; F.s.keySet = true; }) }, F.busy ? "One moment…" : "Get the Flickr sign-in"));
+        if (F.s.keySet) box.append(el("button", { type: "button", class: "btn small", onclick: () => { F.s = { ...F.s, keySet: false }; redraw(); } }, "Use a different key"));
+      } else box.append(
+        el("a", { class: "btn primary block", href: F.url, target: "_blank", rel: "noopener" }, "Sign in with Flickr"),
+        el("p", { class: "hint" }, "Flickr asks whether OpenSky may read your photos: tap “OK, I'll authorize it”. Flickr then shows a code like 123-456-789. Come back here and type it:"),
+        text(F.code, (v) => { F.code = v.trim(); }, { placeholder: "123-456-789", inputmode: "numeric", autocapitalize: "off" }),
+        el("button", { type: "button", class: "btn primary block", disabled: F.busy, onclick: () => run(async () => { const r = await api("POST", "/api/flickr/finish", { code: F.code }); F.s = { keySet: true, signedIn: true, username: r.username }; F.albums = r.albums; F.url = ""; F.code = ""; }) }, F.busy ? "Signing in…" : "Finish sign-in"));
+    }
+    if (F.err) box.append(el("p", { class: "err" }, F.err));
+    return box;
+  }
+
   function photosCard() {
     const P = S.photos, body = el("div");
-    const mode = P.enabled === false ? "off" : P.provider === "immich" ? "immich" : "folder";
+    const mode = P.enabled === false ? "off" : P.provider === "immich" ? "immich" : P.provider === "flickr" ? "flickr" : "folder";
     const draw = (m) => body.replaceChildren(...(m === "folder" ? [
       field("Folder on the Pi", text(P.folder || "~/Pictures", (v) => { P.folder = v.trim(); change(); }), "Add photos below, copy them over the network — or use a USB stick:"),
       el("div", { class: "line" }, el("span", {}, el("b", {}, "USB stick"), el("small", {}, "Photos in a folder named “OpenSky” on a stick")), toggle(P.usb !== false, (v) => { P.usb = v; change(); }, "USB stick")),
@@ -502,10 +557,12 @@
     ] : m === "immich" ? [
       field("Immich address", text(P.url, (v) => { P.url = v.trim(); change(); }, { placeholder: "http://192.168.1.20:2283", inputmode: "url", autocapitalize: "off" })),
       field("Immich API key", secretInput("photos.immich.apiKey", "Paste the key"), "In Immich: Account Settings → API Keys.")
+    ] : m === "flickr" ? [
+      flickrBox(P, () => draw("flickr"))
     ] : [el("p", { class: "hint" }, "No photo card — the lists get more room.")]));
     draw(mode);
     return section("photos", "photos", "Photos", "A slideshow on the Home page",
-      seg([["folder", "On the Pi"], ["immich", "Immich"], ["off", "Off"]], mode, (m) => { P.enabled = m !== "off"; if (m !== "off") P.provider = m; change(); draw(m); }),
+      seg([["folder", "On the Pi"], ["immich", "Immich"], ["flickr", "Flickr"], ["off", "Off"]], mode, (m) => { P.enabled = m !== "off"; if (m !== "off") P.provider = m; change(); draw(m); }),
       body,
       field("Change photo every", select([[15, "15 seconds"], [30, "30 seconds"], [60, "1 minute"], [300, "5 minutes"]], Number(P.intervalSeconds) || 30, (v) => { P.intervalSeconds = Number(v); change(); })));
   }

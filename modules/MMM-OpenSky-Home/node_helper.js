@@ -1,7 +1,7 @@
 /* MMM-OpenSky-Home node helper: the photo card.
- * - PHOTO_INIT {provider, folder, usb, url} → sets up the photo source (folder/USB by default, or Immich)
+ * - PHOTO_INIT {provider, folder, usb, url, albums} → sets up the photo source (folder/USB by default, Immich or Flickr)
  * - PHOTO_NEXT → PHOTO {photos: [{id, date, place, portrait}]} | PHOTO_ERROR {message}
- * - GET /opensky-photo/<id> → the image (ids are opaque; file paths and Immich keys never reach the screen)
+ * - GET /opensky-photo/<id> → the image (ids are opaque; file paths, Immich keys and Flickr tokens never reach the screen)
  */
 const NodeHelper = require("node_helper");
 const path = require("path");
@@ -35,7 +35,7 @@ module.exports = NodeHelper.create({
       try {
         this.sendSocketNotification("PHOTO", await this.source.next());
       } catch (e) {
-        const folder = this.settings.provider === "immich" ? null : (this.settings.folder || "~/Pictures");
+        const folder = ["immich", "flickr"].includes(this.settings.provider) ? null : (this.settings.folder || "~/Pictures");
         const message = /no photos/.test(e.message) && folder
           ? `Add photos from your phone\nSettings → Set up from your phone → Photos\nor put them in ${folder} on the Pi${this.settings.usb !== false ? ", or a folder named OpenSky on a USB stick" : ""}`
           : e.message;

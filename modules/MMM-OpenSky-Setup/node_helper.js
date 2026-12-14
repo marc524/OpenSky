@@ -14,6 +14,9 @@
  *   POST /api/pair {code} · GET /api/state · POST /api/save {settings, secrets} · GET /api/geocode?q= · POST /api/done
  *   Google Calendar sign-in: GET /api/google · POST /api/google/start {clientId?, clientSecret?} → {url}
  *     · POST /api/google/finish {address} → {calendars} · GET /api/google/calendars
+ *   Flickr sign-in (photos): GET /api/flickr → {keySet, signedIn, username} · POST /api/flickr/start {apiKey?, apiSecret?}
+ *     → {url} · POST /api/flickr/finish {code} → {username, albums} · GET /api/flickr/albums → {albums}
+ *     · POST /api/flickr/signout   (key, secret and tokens stay in secrets.json → photos.flickr; the phone never sees them)
  *   GET /api/music/speakers → {speakers: [{id, name, state}]} (Home Assistant media players, for the Music page)
  *   Photos in the Pi's folder: GET /api/photos → {folder, photos: [{id, name, size}]} · GET /api/photos/<id> (the image)
  *     · POST /api/photos?name= (the raw image as the body) · POST /api/photos/delete {id}
@@ -27,6 +30,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFile } = require("child_process");
 const google = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "google-calendar.js"));
+const flickr = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "flickr.js"));
 const backup = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "backup.js"));
 const photos = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "photos.js"));
 const music = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "music.js"));
@@ -342,6 +346,58 @@ module.exports = NodeHelper.create({
     if (url.pathname === "/api/google/calendars" && req.method === "GET") {
       try { return this.send(res, 200, { calendars: await google.listCalendars() }); }
       catch (e) { return this.send(res, e.status && e.status < 500 ? e.status : 502, { error: e.message }); }
+    }
+
+    if (url.pathname.startsWith("/api/flickr")) {
+      const creds = () => { const f = (readJson(SECRETS, {}).photos || {}).flickr || {}; return { apiKey: f.apiKey, apiSecret: f.apiSecret, token: f.token, tokenSecret: f.tokenSecret, username: f.username || "" }; };
+      const fail = (e) => this.send(res, e.status && e.status < 500 ? e.status : 502, { error: e.message });
+      if (url.pathname === "/api/flickr" && req.method === "GET") {
+        const c = creds();
+        return this.send(res, 200, { keySet: !!(c.apiKey && c.apiSecret), signedIn: !!(c.token && c.tokenSecret), username: c.username });
+      }
+      if (url.pathname === "/api/flickr/start" && req.method === "POST") {
+        const { apiKey, apiSecret } = await this.body(req);
+        let cur;
+        try { cur = secretsForChange(); } catch (e) { return this.send(res, e.status, { error: e.message }); }
+        // a new key is saved only once Flickr accepts it (a typo never replaces a working key)
+        const fresh = !!(apiKey || apiSecret), f = (cur.photos && cur.photos.flickr) || {};
+        const key = fresh ? String(apiKey || "").trim() : f.apiKey, sec = fresh ? String(apiSecret || "").trim() : f.apiSecret;
+        if (!key || !sec) return this.send(res, 400, { error: "Paste the Key and Secret first" });
+        try { this.flickrPending = await flickr.requestToken(key, sec); } catch (e) { return fail(e); }
+        if (fresh) {
+          // another key means another sign-in: the old one's tokens don't belong to it
+          ["token", "tokenSecret", "username"].forEach((k) => applySecret(cur, `photos.flickr.${k}`, null));
+          applySecret(cur, "photos.flickr", { apiKey: key, apiSecret: sec });
+          writeJson(SECRETS, cur, 0o600);
+        }
+        return this.send(res, 200, { url: this.flickrPending.url });
+      }
+      if (url.pathname === "/api/flickr/finish" && req.method === "POST") {
+        const { code } = await this.body(req);
+        let cur;
+        try { cur = secretsForChange(); } catch (e) { return this.send(res, e.status, { error: e.message }); }
+        const f = (cur.photos && cur.photos.flickr) || {};
+        try {
+          const t = await flickr.finishSignIn(code, this.flickrPending, f.apiKey, f.apiSecret);
+          applySecret(cur, "photos.flickr", { token: t.token, tokenSecret: t.tokenSecret, username: t.username });
+          writeJson(SECRETS, cur, 0o600);
+          this.flickrPending = null;
+          console.log("[OpenSky] phone setup: signed in to Flickr");
+          return this.send(res, 200, { username: t.username, albums: await flickr.listAlbums(creds()) });
+        } catch (e) { return fail(e); }
+      }
+      if (url.pathname === "/api/flickr/albums" && req.method === "GET") {
+        try { return this.send(res, 200, { albums: await flickr.listAlbums(creds()) }); } catch (e) { return fail(e); }
+      }
+      if (url.pathname === "/api/flickr/signout" && req.method === "POST") {
+        let cur;
+        try { cur = secretsForChange(); } catch (e) { return this.send(res, e.status, { error: e.message }); }
+        ["token", "tokenSecret", "username"].forEach((k) => applySecret(cur, `photos.flickr.${k}`, null));
+        writeJson(SECRETS, cur, 0o600);
+        this.flickrPending = null;
+        return this.send(res, 200, { ok: true });
+      }
+      return this.send(res, 404, { error: "Not found" });
     }
 
     if (url.pathname.startsWith("/api/photos")) {

@@ -64,7 +64,7 @@ Legend: **default** = what a new install uses; ✅ = in the reference build alre
    Progress: ✅ settings → config builder, base theme, shared lib (weather, secrets), off-screen harness;
    ✅ Timer, ✅ Sidebar (soft sleep on any screen), ✅ Header (Open-Meteo default, custom dates, any-team sports pill),
    ✅ Home (events from any calendar source, named color palette + rules, shared weather, provider-neutral lists
-   card, photos from a folder/USB stick or Immich, generic pickup schedule + New Bedford preset).
+   card, photos from a folder/USB stick, Immich or Flickr, generic pickup schedule + New Bedford preset).
    ✅ Calendar sources (public links in settings, private links in secrets.json, MagicMirror's own fetcher),
    ✅ Calendar page (MMM-CalendarExt3 pinned + patch, toolbar, taps, two-line fitting, palette colors).
    ✅ On-device calendar (default, no account) + event editor (day list, view, add, edit, delete; linked calendars

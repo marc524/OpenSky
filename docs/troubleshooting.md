@@ -78,6 +78,8 @@ OpenSky's calendar helper listens on port 5747 on the Pi itself. If another prog
 - Nothing shows: add photos from your phone (Settings → Set up from your phone → Photos), or put pictures in `~/Pictures`, or in a folder named `OpenSky` on a USB stick. JPEG, PNG and WebP work, and new photos are found within a few minutes.
 - A photo is sideways: OpenSky follows the photo's own rotation setting. Re-save it from a photo app to fix it.
 - Immich: check `photos.url` (with `http://` and the port, usually `:2283`) and the API key.
+- Flickr: the photo card says what's wrong. "Sign in again": the sign-in was removed on Flickr (flickr.com → You → Settings →
+  Sharing & Extending → Apps); sign in again from your phone (Photos → Flickr). New photos on Flickr show up within the hour.
 
 ## Touch is off, or the time is wrong
 - **Time**: set the time zone with `sudo raspi-config nonint do_change_timezone <Your/Zone>` and restart.

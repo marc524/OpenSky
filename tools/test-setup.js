@@ -133,6 +133,44 @@ function burst(n) {
   r = await call("POST", "/api/photos/delete", { id: first.id }, as);
   ok("16 deleting removes the file", r.status === 200 && fs.readdirSync(pics).length === 0, r.body);
 
+  // 17-22 Flickr sign-in from the phone (against a fake Flickr): key + tokens stay in secrets.json, the phone only
+  // learns "signed in as …" and the album names
+  const KEY = "0123456789abcdef0123456789abcdef", SEC = "fedcba9876543210";
+  const fake = http.createServer((q, s) => {
+    const u = new URL(q.url, "http://x"), t = u.searchParams.get("oauth_token");
+    const reply = (code, body) => { s.writeHead(code); s.end(body); };
+    if (u.pathname === "/oauth/request_token") return reply(200, "oauth_callback_confirmed=true&oauth_token=rt&oauth_token_secret=rts");
+    if (u.pathname === "/oauth/access_token") return u.searchParams.get("oauth_verifier") === "123-456-789" && t === "rt" ? reply(200, "oauth_token=at-testers&oauth_token_secret=ats-testers&username=testers") : reply(401, "oauth_problem=token_rejected");
+    if (u.pathname === "/rest" && t === "at-testers") return reply(200, JSON.stringify({ stat: "ok", photosets: { page: 1, pages: 1, photoset: [{ id: "72157001", title: { _content: "Beach 2025" }, count_photos: 12 }] } }));
+    reply(404, "");
+  });
+  await new Promise((res) => fake.listen(0, "127.0.0.1", res));
+  process.env.OPENSKY_FLICKR_OAUTH_URL = `http://127.0.0.1:${fake.address().port}/oauth`;
+  process.env.OPENSKY_FLICKR_API_URL = `http://127.0.0.1:${fake.address().port}/rest`;
+  fs.writeFileSync(process.env.OPENSKY_SECRETS, JSON.stringify({ lists: { todoist: { token: "tok-testers-123" } } }));
+  r = await call("GET", "/api/flickr", undefined, as);
+  ok("17 Flickr: not set up yet", r.status === 200 && !r.body.keySet && !r.body.signedIn, r.body);
+  ok("18 Flickr: an unpaired phone can't start a sign-in", (await call("POST", "/api/flickr/start", { apiKey: KEY, apiSecret: SEC })).status === 401);
+  r = await call("POST", "/api/flickr/start", { apiKey: "not-a-key", apiSecret: SEC }, as);
+  ok("18b Flickr: a key with a typo → explained, nothing saved", r.status === 400 && /32 letters/.test(r.body.error) && !JSON.parse(fs.readFileSync(process.env.OPENSKY_SECRETS, "utf8")).photos, r.body);
+  r = await call("POST", "/api/flickr/start", { apiKey: KEY, apiSecret: SEC }, as);
+  let fsec = JSON.parse(fs.readFileSync(process.env.OPENSKY_SECRETS, "utf8"));
+  ok("19 Flickr: sign-in starts; the key is saved, the other secrets kept, the phone gets only Flickr's address",
+    r.status === 200 && /\/oauth\/authorize\?oauth_token=rt&perms=read$/.test(r.body.url) && fsec.photos.flickr.apiKey === KEY && fsec.lists.todoist.token === "tok-testers-123" && !JSON.stringify(r.body).includes(SEC), r.body);
+  r = await call("POST", "/api/flickr/finish", { code: "111-222-333" }, as);
+  ok("20 Flickr: a wrong code → explained, no token saved", r.status === 400 && /didn't work/.test(r.body.error) && !JSON.parse(fs.readFileSync(process.env.OPENSKY_SECRETS, "utf8")).photos.flickr.token, r.body);
+  r = await call("POST", "/api/flickr/finish", { code: "123-456-789" }, as);
+  fsec = JSON.parse(fs.readFileSync(process.env.OPENSKY_SECRETS, "utf8"));
+  const st = await call("GET", "/api/state", undefined, as);
+  ok("21 Flickr: the right code → token saved (private file), albums listed; no token or key ever reaches the phone",
+    r.status === 200 && r.body.username === "testers" && r.body.albums[0].title === "Beach 2025" && fsec.photos.flickr.token === "at-testers" && fsec.photos.flickr.tokenSecret === "ats-testers"
+    && (fs.statSync(process.env.OPENSKY_SECRETS).mode & 0o077) === 0 && !/at-testers|ats-testers|fedcba98/.test(JSON.stringify(r.body) + JSON.stringify(st.body)), r.body);
+  r = await call("POST", "/api/flickr/signout", {}, as);
+  fsec = JSON.parse(fs.readFileSync(process.env.OPENSKY_SECRETS, "utf8"));
+  ok("22 Flickr: sign out forgets the tokens, keeps the key (signing in again is one tap)",
+    r.status === 200 && !fsec.photos.flickr.token && !fsec.photos.flickr.tokenSecret && fsec.photos.flickr.apiKey === KEY && !(await call("GET", "/api/flickr", undefined, as)).body.signedIn, fsec.photos.flickr && Object.keys(fsec.photos.flickr));
+  fake.close();
+
   h.stopServer("test over");
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(`SUMMARY pass=${passed} fail=${failed}`);
