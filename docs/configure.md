@@ -55,7 +55,7 @@ the same layout at two-thirds size, a 4K screen at double size. Want it bigger o
 
 `accent`: the color of buttons, highlights and the active page: any palette color name (see Calendars) or any
 color as a code, `"#rrggbb"` (or the short `"#rgb"`), e.g. `"#3b82f6"` or your team's color. Leave it out for the
-default peach. Pick it on the screen (Settings → Look & extras: a chip, or type a code under "Or a color code") or on
+default peach. Pick it on the screen (Settings → Look: a chip, or type a code under "Or a color code") or on
 the phone (Extras: a chip, the color picker, or a code). A very light color gets a warning: the text on buttons is
 white.
 
@@ -410,7 +410,7 @@ take points away when they're spent). Points already earned stay when a chore is
 - `"enabled": false`: no photo card.
 - **Screensaver:** after a few minutes without a touch, the same photos fill the whole screen, with the time and date.
   A touch closes it (that touch does nothing else). It waits while a timer is running, and stays off while the screen
-  sleeps at night. Change the time on the screen: Settings → Look & extras → **Photo screensaver** (applies right away).
+  sleeps at night. Change the time on the screen: Settings → Home & games → **Photo screensaver** (applies right away).
   ```json
   "screensaver": { "minutes": 3 }
   ```
@@ -446,6 +446,11 @@ A keyboard slides up whenever you tap a text box (adding a list item, naming an 
 if you use a real keyboard. Dates and times use pickers instead.
 
 ## The Settings panel (on the screen)
+The panel has a list of sections down its left side (across the top on a narrow screen) and shows one at a time
+(the way chelming/OpenSky does it): **This screen** (brightness, sleep, sound), **Pages**, **Look**, **Home & games**,
+**Weather**, **Backups** and **System**. The button at the bottom of the list opens phone setup. The "Some changes show
+after a restart" bar stays visible on every section. The Weather page's *Change* button opens Settings on Weather.
+
 | Setting | What it does |
 |---|---|
 | Brightness | Uses the display's backlight (Pi touch displays), the monitor's own brightness over HDMI (most monitors; the installer sets this up), or — if neither works — dims the picture. The panel says which. |
@@ -454,7 +459,9 @@ if you use a real keyboard. Dates and times use pickers instead.
 | Sleep at night | The screen goes dark at "Off at" and comes back at "On at". A touch wakes it; it sleeps again after 3 quiet minutes. A running timer keeps it on. |
 | Volume / Test | The Pi's speaker volume; Test plays the timer chime. |
 | Pages | Turn pages on/off and change their order (also on the phone). |
-| Look & extras | Accent color, word game (NYT's word or OpenSky's), photo slideshow on/off, trash day. |
+| Look | Accent color (a chip or a color code), on every screen. |
+| Home & games | Photo slideshow on/off, photo screensaver, trash day; the word game (NYT's word or OpenSky's). |
+| Weather | The Weather page's other cities: add, order, remove. |
 | Backups | Every night to a USB stick, a network folder or the Pi itself — the list shows what the Pi can reach right now; keep 7–90; passwords included only if you switch it on; **Back up now**. |
 | System | Internet, the Pi's address, the OpenSky version (and **Update** when there is one), Reload, Restart OpenSky, Restart Pi, Shut down. The last three ask you to tap twice. |
 

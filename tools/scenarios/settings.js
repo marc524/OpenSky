@@ -16,7 +16,15 @@ module.exports = async (page, h) => {
   await until(open);
   await until(async () => page.evaluate(() => !!document.querySelector(".ost-prefs .ost-section")));
   const secs = await page.evaluate(() => [...document.querySelectorAll(".ost-section h3")].map((x) => x.textContent));
-  ok("panel opens with Screen / Sleep / Sound / Pages / Look & extras / Backups / System", JSON.stringify(secs) === JSON.stringify(["Screen", "Sleep at night", "Sound", "Pages", "Look & extras", "Backups", "System"]), secs);
+  ok("panel opens with Screen / Sleep / Sound / Pages / Look / Home / Games / Weather / Backups / System", JSON.stringify(secs) === JSON.stringify(["Screen", "Sleep at night", "Sound", "Pages", "Look", "Home", "Games", "Weather", "Backups", "System"]), secs);
+  ok("one tab at a time: This screen first, the list on the left switches", await page.evaluate(() => {
+    const shown = () => [...document.querySelectorAll(".ost-section")].filter((s) => s.offsetParent).map((s) => s.querySelector("h3").textContent).join();
+    const first = shown();
+    document.querySelector('.ost-tab[data-tab="backups"]').click();
+    const later = shown();
+    document.querySelector('.ost-tab[data-tab="screen"]').click();
+    return first === "Screen,Sleep at night,Sound" && later === "Backups";
+  }));
   ok("brightness method explained (no hardware here → dims the picture)", await page.evaluate(() => /Dims the picture/.test(document.querySelector(".ost-note").textContent)));
 
   await slide("brightness", 40);

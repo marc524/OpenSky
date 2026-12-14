@@ -24,6 +24,19 @@ Module.register("MMM-OpenSky-Settings", {
 
   getDom() { return document.createElement("div"); },
 
+  // The panel's sections, one tab at a time from a list on the left (the way chelming/OpenSky does it, MIT). Every section
+  // carries data-tab; CSS shows only the open tab's, so nothing is rebuilt on a switch. The restart bar has no tab: always shown.
+  TABS: [["screen", "This screen"], ["pages", "Pages"], ["look", "Look"], ["home", "Home & games"], ["weather", "Weather"], ["backups", "Backups"], ["system", "System"]],
+  tab: "screen",
+  showTab(k) {
+    if (!this.TABS.some(([t]) => t === k)) return;
+    this.tab = k;
+    if (!this.panel) return;
+    const body = this.panel.querySelector(".ost-body");
+    if (body) { body.dataset.tab = k; body.scrollTop = 0; }
+    this.panel.querySelectorAll(".ost-tab").forEach((b) => { const on = b.dataset.tab === k; b.classList.toggle("on", on); b.setAttribute("aria-current", on ? "page" : "false"); });
+  },
+
   notificationReceived(n, p) {
     if (n === "OPENSKY_SETTINGS_OPEN") this.open(p);
     else if ((n === "OPENSKY_IDLE_RESET" || n === "PAGE_CHANGED") && this.isOpen()) this.close();
@@ -119,6 +132,7 @@ Module.register("MMM-OpenSky-Settings", {
   // section: "weather" scrolls to that part once it's drawn (the Weather page's "Change" button)
   open(opts) {
     this.openSection = (opts && opts.section) || null;
+    this.tab = this.TABS.some(([t]) => t === this.openSection) ? this.openSection : "screen";   // e.g. the Weather page's "Change"
     this.citySearch = null;
     if (!this.panel) {
       this.panel = document.createElement("div");
@@ -167,8 +181,13 @@ Module.register("MMM-OpenSky-Settings", {
     this.panel.innerHTML = `
       <div class="ost-panel" role="dialog" aria-label="Settings">
         <div class="ost-head"><span class="ost-title">Settings</span><button class="ost-x" aria-label="Close">×</button></div>
-        <div class="ost-body">
-          <section class="ost-section">
+        <div class="ost-main">
+          <nav class="ost-nav" aria-label="Settings sections">
+            ${this.TABS.map(([k, label]) => `<button class="ost-tab${k === this.tab ? " on" : ""}" data-tab="${k}">${label}</button>`).join("")}
+            <button class="ost-btn ost-phone" data-act="phone">Set up from your phone</button>
+          </nav>
+        <div class="ost-body" data-tab="${this.tab}">
+          <section class="ost-section" data-tab="screen">
             <h3>Screen</h3>
             <div class="ost-row"><span class="ost-label">Brightness</span>${this.slider("brightness", s.brightness, 10, 100)}</div>
             <div class="ost-note">${methodNote}</div>
@@ -180,7 +199,7 @@ Module.register("MMM-OpenSky-Settings", {
               <div class="ost-row"><span class="ost-label">Level</span>${this.slider("dimLevel", s.eveningDim.level, 10, 100)}</div>
             </div>
           </section>
-          <section class="ost-section">
+          <section class="ost-section" data-tab="screen">
             <h3>Sleep at night</h3>
             <div class="ost-row">${this.toggle("sleep", s.sleep.enabled)}<span class="ost-label">Turn the screen off at night</span></div>
             <div class="ost-sub" ${s.sleep.enabled ? "" : "hidden"}>
@@ -189,18 +208,18 @@ Module.register("MMM-OpenSky-Settings", {
               <div class="ost-note">A touch wakes it; it goes back to sleep after ${this.config.resleepMinutes} quiet minutes. A running timer keeps it on.</div>
             </div>
           </section>
-          <section class="ost-section">
+          <section class="ost-section ost-sound" data-tab="screen">
             <h3>Sound</h3>
             ${st.audio ? `
               <div class="ost-row"><span class="ost-label">Volume</span>${this.slider("volume", st.audio.volume, 0, 100)}<button class="ost-btn ost-test">Test</button></div>
               <div class="ost-note"></div>` : `<div class="ost-note">No speaker found. Plug one in (USB, HDMI or the headphone socket) and restart OpenSky.</div>`}
           </section>
           <div class="ost-prefs"></div>
-          <section class="ost-section">
+          <section class="ost-section" data-tab="system">
             <h3>System</h3>
             <div class="ost-status"></div>
+            <div class="ost-note">People, calendars, lists, chores PIN and passwords are set up from your phone (the button at the bottom of the list on the left), which has the keyboard-friendly forms.</div>
             <div class="ost-buttons">
-              <button class="ost-btn ost-phone" data-act="phone">Set up from your phone</button>
               <button class="ost-btn" data-act="reload">Reload screen</button>
               ${st.canRestart ? `<button class="ost-btn" data-act="restart-app">Restart OpenSky</button>` : ""}
               <button class="ost-btn ost-update" data-act="update" hidden>Update</button>
@@ -209,10 +228,13 @@ Module.register("MMM-OpenSky-Settings", {
             </div>
           </section>
         </div>
+        </div>
       </div>`;
     const q = (sel) => this.panel.querySelector(sel);
-    if (st.audio) q(".ost-section:nth-of-type(3) .ost-note").textContent = st.audio.name;
+    if (st.audio) q(".ost-sound .ost-note").textContent = st.audio.name;
     q(".ost-x").onclick = () => this.close();
+    this.panel.querySelectorAll(".ost-tab").forEach((b) => { b.onclick = () => this.showTab(b.dataset.tab); });
+    this.showTab(this.tab);
     this.bindSlider("brightness", (v) => this.change({ brightness: v }));
     this.bindSlider("dimLevel", (v) => this.change({ eveningDim: { level: v } }));
     this.bindSlider("volume", (v) => this.change({ volume: v }));
@@ -254,7 +276,7 @@ Module.register("MMM-OpenSky-Settings", {
     box.innerHTML = `
       ${this.restartNeeded ? `<div class="ost-restart"><span>Some changes show after a restart.</span><button class="ost-btn ost-primary" data-act="${(this.state && this.state.canRestart) ? "restart-app" : "reload"}">Restart now</button></div>` : ""}
       ${this.webForm ? this.webFormHtml(P, esc) : ""}
-      <section class="ost-section">
+      <section class="ost-section" data-tab="pages">
         <h3>Pages</h3>
         <div class="ost-note">The buttons down the left side, top to bottom. <b>In More</b> moves a page into the More button at the bottom, with Settings and Sleep.</div>
         ${all.map((k) => { const on = P.pages.includes(k), i = P.pages.indexOf(k); return `
@@ -268,20 +290,28 @@ Module.register("MMM-OpenSky-Settings", {
         <div class="ost-buttons"><button class="ost-btn ost-add-web">+ Add a web page</button></div>
         <div class="ost-note">A web page gets its own button down the side — a Home Assistant dashboard, a camera, a school portal, any website.</div>
       </section>
-      <section class="ost-section">
-        <h3>Look &amp; extras</h3>
+      <section class="ost-section" data-tab="look">
+        <h3>Look</h3>
         <div class="ost-row"><span class="ost-label">Accent color</span><span class="ost-chips">${[...accents, ...(custom ? [custom] : [])].map((c) => `<button class="ost-chip${c === P.prefs.accent ? " on" : ""}" data-accent="${c}" aria-label="${c}"></button>`).join("")}</span></div>
         <div class="ost-row"><span class="ost-label">Or a color code</span><span class="ost-swatch"></span><input class="ost-input ost-hex" maxlength="7" data-okb-caps="off" autocomplete="off" spellcheck="false" placeholder="#3b82f6" value="${esc(this.hexDraft)}"><button class="ost-btn ost-hex-use">Use</button></div>
         <div class="ost-note ost-hex-note">Any color as a code, e.g. your team's color (the # is optional).</div>
-        <div class="ost-row"><span class="ost-label">Word game</span><span class="ost-seg" data-seg="wordgame"><button data-v="nyt" class="${P.prefs.wordgame === "nyt" ? "on" : ""}">NYT's daily word</button><button data-v="opensky" class="${P.prefs.wordgame === "opensky" ? "on" : ""}">OpenSky's words</button></span></div>
+        <div class="ost-note">Buttons, highlights and the page you're on, on every screen.</div>
+      </section>
+      <section class="ost-section" data-tab="home">
+        <h3>Home</h3>
         <div class="ost-row">${this.toggle("photos", P.prefs.photos)}<span class="ost-label">Photo slideshow on Home</span></div>
         <div class="ost-row${P.prefs.photos ? "" : " off"}"><span class="ost-label">Photo screensaver</span><select class="ost-select" data-pref="screensaver" ${P.prefs.photos ? "" : "disabled"}>${(() => { const opts = [[0, "Off"], [1, "After 1 minute"], [3, "After 3 minutes"], [5, "After 5 minutes"], [10, "After 10 minutes"], [15, "After 15 minutes"], [30, "After 30 minutes"], [60, "After 1 hour"]]; if (!opts.some(([v]) => v === P.prefs.screensaver)) opts.push([P.prefs.screensaver, `After ${P.prefs.screensaver} minutes`]); return opts.map(([v, l]) => `<option value="${v}" ${v === P.prefs.screensaver ? "selected" : ""}>${l}</option>`).join(""); })()}</select></div>
         ${P.prefs.photos ? "" : `<div class="ost-note">The screensaver shows the photo slideshow's photos: switch that on to use it.</div>`}
         <div class="ost-row"><span class="ost-label">Trash day</span><select class="ost-select" data-pref="trashDay">${[["", "No pickup icons"], ["monday", "Monday"], ["tuesday", "Tuesday"], ["wednesday", "Wednesday"], ["thursday", "Thursday"], ["friday", "Friday"]].map(([v, l]) => `<option value="${v}" ${v === P.prefs.trashDay ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-        <div class="ost-note">People, calendars, lists and passwords: Set up from your phone (below), which has the keyboard-friendly forms.</div>
+        <div class="ost-note">Which lists show on Home, and on each person's Home: Set up from your phone → Lists.</div>
+      </section>
+      <section class="ost-section" data-tab="home">
+        <h3>Games</h3>
+        <div class="ost-row"><span class="ost-label">Word game</span><span class="ost-seg" data-seg="wordgame"><button data-v="nyt" class="${P.prefs.wordgame === "nyt" ? "on" : ""}">NYT's daily word</button><button data-v="opensky" class="${P.prefs.wordgame === "opensky" ? "on" : ""}">OpenSky's words</button></span></div>
+        <div class="ost-note">Connections and Strands are always NYT's daily puzzles; Quartiles comes from quartileswordgame.com.</div>
       </section>
       ${this.weatherHtml(P, esc)}
-      <section class="ost-section">
+      <section class="ost-section" data-tab="backups">
         <h3>Backups</h3>
         <div class="ost-row"><span class="ost-label">Every night to</span><select class="ost-select ost-wide" data-backup="destination">${placeOpts.map(([v, l]) => `<option value="${esc(v)}" ${v === (P.backup.destination || "") ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
         <div class="ost-row"><span class="ost-label">At</span><select class="ost-select" data-backup="time">${["01:00", "02:00", "03:00", "04:00", "05:00"].map((t) => `<option value="${t}" ${t === P.backup.time ? "selected" : ""}>${this.fmt(t)}</option>`).join("")}</select>
@@ -347,18 +377,14 @@ Module.register("MMM-OpenSky-Settings", {
     if (rb) rb.onclick = () => this.system(rb);
     if (window.OpenSkyPicker) window.OpenSkyPicker.enhance(box);
     this.bindWeather(box, P);
-    if (this.openSection) {
-      const el = box.querySelector(`.ost-${this.openSection}`);
-      this.openSection = null;
-      if (el) setTimeout(() => el.scrollIntoView({ block: "start" }), 50);
-    }
+    if (this.openSection) { this.showTab(this.openSection); this.openSection = null; }   // (open() already chose its tab)
   },
 
   /* ---------------- the Weather page's other cities (opensky.json → weather.cities) ---------------- */
   weatherHtml(P, esc) {
     const list = P.cities || [], f = this.citySearch, busy = this.cityBusy ? "disabled" : "";
     return `
-      <section class="ost-section ost-weather">
+      <section class="ost-section ost-weather" data-tab="weather">
         <h3>Weather</h3>
         <div class="ost-note">Other cities on the Weather page, in this order (up to ${P.maxCities || 6}).${P.pages.includes("weather") ? "" : " Switch the Weather page on under Pages to see them."}</div>
         ${list.map((c, i) => `
@@ -450,7 +476,7 @@ Module.register("MMM-OpenSky-Settings", {
   webFormHtml(P, esc) {
     const f = this.webForm;
     return `
-      <section class="ost-section ost-webform">
+      <section class="ost-section ost-webform" data-tab="pages">
         <h3>${f.key ? "Edit web page" : "Add a web page"}</h3>
         <div class="ost-row"><span class="ost-label">Name</span><input class="ost-input" data-wf="title" maxlength="24" placeholder="e.g. Smart Home, Cameras, School" value="${esc(f.title)}"></div>
         <div class="ost-row"><span class="ost-label">Address</span><input class="ost-input" data-wf="url" inputmode="url" data-okb-caps="off" placeholder="${f.locked && !f.url ? "Kept private — type to change" : "https://… or http://192.168.1.20:8123"}" value="${esc(f.url)}"></div>
