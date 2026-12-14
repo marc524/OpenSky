@@ -227,7 +227,9 @@ const PAGES = {
       pickup: pickupSchedule(s.pickup),
       weatherLow: !!(s.weather && s.weather.showLow),   // day tiles: "45° 32°" instead of "45°"
       // photo screensaver after this many minutes without a touch (0 = off); Settings → "Photo screensaver"
-      screensaverMinutes: s.screensaver && Number.isFinite(s.screensaver.minutes) && s.screensaver.minutes >= 0 ? Math.min(240, s.screensaver.minutes) : 3
+      screensaverMinutes: s.screensaver && Number.isFinite(s.screensaver.minutes) && s.screensaver.minutes >= 0 ? Math.min(240, s.screensaver.minutes) : 3,
+      // the Verse of the day card (opensky.json → verse { home: true, version }; Settings → Home & games)
+      verse: s.verse && s.verse.home === true ? { version: /^[A-Za-z0-9-]{2,12}$/.test(String(s.verse.version || "")) ? String(s.verse.version).toUpperCase() : "NIV" } : null
     }
   }],
   lists: () => [{

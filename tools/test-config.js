@@ -201,5 +201,11 @@ ok("33 Reminders page: its module on page 3 with the people and Monday weeks, th
   !!rmm && JSON.stringify(mod(rm, "MMM-pages").config.modules[2]) === '["MMM-OpenSky-Reminders"]' && rmm.config.people.map((p) => p.name).join() === "Tess,Toby"
   && rmm.config.firstDayOfWeek === 1 && rmTile && rmTile.label === "Reminders" && rmTile.icon === "bell" && !/97531/.test(JSON.stringify(rm)), rmm && rmm.config);
 
+// Verse of the day: Home gets { version } only with verse.home on (odd versions → NIV); off or missing → null
+const vh = (v) => mod(build({ pages: ["home"], verse: v }), "MMM-OpenSky-Home").config.verse;
+ok("34 Verse of the day: on → Home gets the version (ESV, an odd one → NIV); off or not set → no card",
+  JSON.stringify(vh({ home: true, version: "esv" })) === '{"version":"ESV"}' && JSON.stringify(vh({ home: true, version: "<x>" })) === '{"version":"NIV"}'
+  && vh({ home: false, version: "ESV" }) === null && vh(undefined) === null, [vh({ home: true, version: "esv" })]);
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`SUMMARY pass=${passed} fail=${failed}`);

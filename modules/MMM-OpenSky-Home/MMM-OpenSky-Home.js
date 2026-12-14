@@ -18,9 +18,12 @@
  *   OPENSKY_CHORES {board}); ticking one → OPENSKY_CHORE_TOGGLE {id, name}.
  *   Today's reminders (from the Reminders page module: OPENSKY_REMINDERS {board}) are the first column, far left: everyone's
  *   (one row per reminder, with whose it is), or only the picked person's. Nothing to tick; no reminders today → no column.
- * Countdowns card (above the lists): the nearest two from opensky.json → countdowns (lib/client/countdowns.js; only those with
+ * Countdowns card (above the lists): the nearest one from opensky.json → countdowns (lib/client/countdowns.js; only those with
  *   home !== false): photo, title, date, days to go; hidden when none is current. Tap one (or "See all") → the Countdowns page.
  *   The list comes from the config at start, then from the node helper (CD_STATE) after any change made on the screen.
+ * Verse of the day card (under the countdowns, with verse: {version}; Settings → Home & games): BibleGateway's verse of
+ *   the day in that Bible version, from the node helper (lib/verse.js; after arthurgarzajr/MMM-DailyBibleVerse, MIT).
+ *   Asked at start, every 3 hours and after midnight; hidden until a verse has come. Set as text, never as HTML.
  * Dinner card: "Dinner tonight" from the Meals module (OPENSKY_MEALS); tap a dish → OPENSKY_MEAL_OPEN (its recipe, or on the
  *   on-device plan the editor). Only with meals.home on and a dinner planned tonight; "See week" opens the Meals page.
  * Photo card: a folder / USB stick (default), Immich or Flickr, via the node helper (/opensky-photo/<id>).
@@ -41,7 +44,8 @@ Module.register("MMM-OpenSky-Home", {
     eventColors: null,           // calendar.colors from opensky.json
     photos: { enabled: true, provider: "folder", folder: null, usb: true, url: null, intervalSeconds: 30 },
     pickup: null,                // resolved pickup schedule (see lib/client/pickup.js); null = no icons
-    screensaverMinutes: 3        // photo screensaver after this long without a touch; 0 = off
+    screensaverMinutes: 3,       // photo screensaver after this long without a touch; 0 = off
+    verse: null                  // { version } → the Verse of the day card; null = no card
   },
 
   getStyles() { return ["modules/opensky-lib/client/list-columns.css", "MMM-OpenSky-Home.css"]; },
@@ -59,7 +63,7 @@ Module.register("MMM-OpenSky-Home", {
     this.lastDay = new Date().toDateString();
     setInterval(() => {          // midnight: back to this week
       const today = new Date().toDateString();
-      if (today !== this.lastDay) { this.lastDay = today; this.weekOffset = 0; this.render(); this.renderCountdowns(); this.renderTonight(); }
+      if (today !== this.lastDay) { this.lastDay = today; this.weekOffset = 0; this.render(); this.renderCountdowns(); this.renderTonight(); this.askVerse(); }
       else if (this.overCount() !== this.drawnOver) this.renderCalendar();   // an event just ended: make room for the next
     }, 60 * 1000);
   },
@@ -187,6 +191,7 @@ Module.register("MMM-OpenSky-Home", {
       <div class="hd-right">
         ${this.config.tonight ? `<section class="hd-card hd-tonight" aria-label="Dinner tonight" hidden></section>` : ""}
         <section class="hd-card hd-countdowns" aria-label="Countdowns" hidden></section>
+        ${this.config.verse ? `<section class="hd-card hd-verse" aria-label="Verse of the day" hidden></section>` : ""}
         ${this.photosOn() ? `<section class="hd-photo" aria-label="Family photos">
           <div class="hd-photo-empty">${this.icon("image")}<span class="hd-photo-msg">Photos will appear here</span></div>
         </section>` : ""}
@@ -202,6 +207,8 @@ Module.register("MMM-OpenSky-Home", {
     if (photo) photo.onclick = () => { this.nextPhoto(); this.startPhotos(true); };   // tap = next (restarts the interval)
     this.root = root;
     this.sendSocketNotification("CD_GET");
+    this.askVerse();
+    if (this.config.verse && !this.verseTimer) this.verseTimer = setInterval(() => this.askVerse(), 3 * 60 * 60 * 1000);
     setTimeout(() => { this.render(); this.renderCountdowns(); this.renderTonight(); }, 0);
     return root;
   },
@@ -231,6 +238,7 @@ Module.register("MMM-OpenSky-Home", {
   },
 
   socketNotificationReceived(n, p) {
+    if (n === "VERSE" && p) { this.verse = p; return this.renderVerse(); }
     if (n === "CD_STATE" && p) {   // the countdowns changed on the screen (or Home just asked)
       this.config.countdowns = { ...this.config.countdowns, items: Array.isArray(p.items) ? p.items : [], keepDays: p.keepDays || 0 };
       return this.renderCountdowns();
@@ -286,6 +294,30 @@ Module.register("MMM-OpenSky-Home", {
     card.replaceChildren(head, ...rows);
   },
 
+  /* ======================= verse of the day ======================= */
+  askVerse() { if (this.config.verse) this.sendSocketNotification("VERSE_GET", { version: this.config.verse.version }); },
+
+  renderVerse() {
+    const card = this.root && this.root.querySelector(".hd-verse"), v = this.verse;
+    if (!card || !v || !v.text) return;
+    const key = JSON.stringify([v.text, v.reference, v.version]);
+    if (key === this._verseKey) return;
+    this._verseKey = key;
+    const head = document.createElement("header");
+    head.className = "hd-card-head";
+    const label = document.createElement("span"); label.className = "hd-card-label"; label.innerHTML = this.icon("book");
+    label.append(document.createTextNode(" Verse of the day"));
+    head.append(label);
+    const text = document.createElement("p");
+    text.className = "hd-verse-text" + (v.text.length > 260 ? " hd-verse-long" : "");
+    text.textContent = v.text;   // (text, never HTML; italic, without added quote marks: many verses have their own)
+    const ref = document.createElement("p");
+    ref.className = "hd-verse-ref";
+    ref.textContent = `${v.reference} \u00b7 ${v.version}`;
+    card.replaceChildren(head, text, ref);
+    card.hidden = false;
+  },
+
   /* ======================= countdowns (a trip, a birthday… : days to go, title, photo) =======================
    (From chelming/OpenSky, MIT; here without the portrait banner.) */
   renderCountdowns() {
@@ -293,7 +325,7 @@ Module.register("MMM-OpenSky-Home", {
     const C = window.OpenSkyCountdowns, E = window.OpenSkyEventColors;
     if (!card || !C) return;
     const cfg = this.config.countdowns || {}, now = new Date();
-    const all = C.visible((cfg.items || []).filter((c) => c.home !== false), now, cfg.keepDays), shown = all.slice(0, 2);
+    const all = C.visible((cfg.items || []).filter((c) => c.home !== false), now, cfg.keepDays), shown = all.slice(0, 1);
     const page = Number.isInteger(cfg.page) ? cfg.page : null;
     const key = JSON.stringify([shown.map((c) => [c.id, c.title, c.days, c.photo, c.color]), all.length, page, now.toDateString()]);
     if (key === this._cdKey) return;   // (unchanged: don't redraw, the pictures would flicker)
@@ -738,6 +770,7 @@ Module.register("MMM-OpenSky-Home", {
       list: `<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>`,
       image: `<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>`,
       food: `<path d="M5 3v7a2 2 0 0 0 2 2h1v9M10 3v7M7.5 3v6"/><path d="M18 21V3c-2.2 0-4 2.2-4 6v4h4"/>`,
+      book: `<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/>`,
       stopwatch: `<circle cx="12" cy="13" r="7"/><path d="M14.5 10.5 12 13M17 8l1-1M14 3h-4"/>`,
       left: `<path d="M15 5l-7 7 7 7"/>`, right: `<path d="M9 5l7 7-7 7"/>`, plus: `<path d="M12 5v14M5 12h14"/>`
     }[name];

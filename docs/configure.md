@@ -346,8 +346,8 @@ setup (Mealie only). The Meals page shows a week back to five weeks ahead.
 
 ## Countdowns
 
-Days to go until a trip, a birthday or a big day, with a title and a photo. Home shows the nearest two in a card above
-the lists (tap one for the Countdowns page, if it's on); the **Countdowns** page shows them all. A date that has passed
+Days to go until a trip, a birthday or a big day, with a title and a photo. Home shows the soonest one in a card on the
+right (tap it, or *See all*, for the Countdowns page, if it's on); the **Countdowns** page shows them all. A date that has passed
 hides after `keepDays`; one marked "every year" counts to its next date instead.
 
 - **From your phone** (Set up from your phone → Countdowns): add, change or remove them; pick a color, a photo (from the
@@ -414,6 +414,18 @@ the phone under Chores; without one anyone can manage) → *+ Add a reminder*. A
   date (only that day).
 
 Tap a reminder in Manage to change or remove it. Renaming a person on the phone moves their reminders to the new name.
+
+## Verse of the day
+A **Verse of the day** card on Home, under the countdown: BibleGateway's verse of the day, in the Bible version you
+pick. Switch it on in Settings → **Home & games** → *Verse of the day on Home*, and choose the **Bible version** there
+(NIV, ESV, KJV, NKJV, NLT, CSB, NASB, NRSVUE or The Message). In `opensky.json`:
+
+```json
+"verse": { "home": true, "version": "NIV" }
+```
+
+The verse is fetched once a day (if BibleGateway can't be reached, the last verse stays and it tries again after 15
+minutes). Only the verse's plain text is shown. (After [MMM-DailyBibleVerse](https://github.com/arthurgarzajr/MMM-DailyBibleVerse), MIT.)
 
 ## Photos
 ```json

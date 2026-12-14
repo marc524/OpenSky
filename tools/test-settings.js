@@ -98,6 +98,19 @@ const notice = () => (sent.filter(([n]) => n === "OS_SET_NOTICE").pop() || [])[1
   await h.socketNotificationReceived("OS_SET_PREFS_SAVE", { patch: { more: [] } });
   ok("15 nothing in More → nav removed from opensky.json", !("nav" in S()), S().nav);
 
+  // 16-17 the Verse of the day card: off until switched on (then NIV), a version from the list; others refused
+  sent.length = 0;
+  await h.socketNotificationReceived("OS_SET_PREFS", {});
+  const verseOff = prefs().prefs && prefs().prefs.verse === false && prefs().prefs.verseVersion === "NIV" && prefs().prefs.verseVersions.includes("ESV");
+  sent.length = 0;
+  await h.socketNotificationReceived("OS_SET_PREFS_SAVE", { patch: { verse: true } });
+  await h.socketNotificationReceived("OS_SET_PREFS_SAVE", { patch: { verseVersion: "ESV" } });
+  ok("16 verse: off at first; switched on and ESV chosen → saved, restart asked for",
+    verseOff && JSON.stringify(S().verse) === '{"home":true,"version":"ESV"}' && prefs().restartNeeded === true && prefs().prefs.verse === true, S().verse);
+  sent.length = 0;
+  await h.socketNotificationReceived("OS_SET_PREFS_SAVE", { patch: { verseVersion: "<b>" } });
+  ok("17 a version not in the list is refused, the saved one kept", S().verse.version === "ESV" && notice() && notice().type === "error", notice());
+
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(`SUMMARY pass=${passed} fail=${failed}`);
   process.exit(failed ? 1 : 0);

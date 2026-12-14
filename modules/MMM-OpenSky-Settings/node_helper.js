@@ -13,7 +13,7 @@
  *   OS_SET_SYSTEM {action: restart-app|update|reboot|shutdown} → OS_SET_SYSTEM_RESULT {action, ok, message}
  *   → OS_SET_SOFT_DIM level (software brightness for the page)
  *   OS_SET_PREFS → OS_SET_PREFS {prefs, pages, places, backup}   (the core opensky.json settings the phone also edits)
- *   OS_SET_PREFS_SAVE {patch} → OS_SET_PREFS {…, restartNeeded}   (patch.screensaver: minutes, 0 = off)   · OS_SET_BACKUP_RUN → OS_SET_BACKUP {status}
+ *   OS_SET_PREFS_SAVE {patch} → OS_SET_PREFS {…, restartNeeded}   (patch.screensaver: minutes, 0 = off; patch.verse: on/off, patch.verseVersion)   · OS_SET_BACKUP_RUN → OS_SET_BACKUP {status}
  *     patch.city: {add: place} | {remove: index, name} | {move: index, by} → weather.cities; the reply has citiesChanged
  *   OS_SET_CITY_SEARCH {query, reqId} → OS_SET_CITY_RESULTS {reqId, results: [{name, region, country, countryCode, latitude, longitude}], error?}
  * Also runs the nightly automatic backup (lib/backup.js; opensky.json → backup).
@@ -27,6 +27,7 @@ const backup = require(path.join(global.root_path || process.cwd(), "modules", "
 const screen = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "screen.js"));
 const accent = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "accent.js"));
 const cities = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "weather-cities.js"));
+const verse = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "verse.js"));
 
 const DRY = process.env.OPENSKY_DRY_RUN === "1";
 // the icons a web page can have (same list as OpenSkyIcons.webPage in lib/client/opensky-client.js)
@@ -299,7 +300,10 @@ module.exports = NodeHelper.create({
         wordgame: (s.wordgame && s.wordgame.source) === "opensky" ? "opensky" : "nyt",
         photos: !(s.photos && s.photos.enabled === false),
         screensaver: s.screensaver && Number.isFinite(s.screensaver.minutes) && s.screensaver.minutes >= 0 ? s.screensaver.minutes : 3,
-        trashDay: (s.pickup && s.pickup.trashDay) || ""
+        trashDay: (s.pickup && s.pickup.trashDay) || "",
+        verse: !!(s.verse && s.verse.home === true),                                   // the Verse of the day card on Home
+        verseVersion: verse.cleanVersion(s.verse && s.verse.version),
+        verseVersions: verse.VERSIONS
       },
       // the Weather page's other cities: "Portland, OR" + the bare name (a remove double-checks it)
       cities: cities.cityList(s.weather && s.weather.cities).map((c) => ({ title: cities.cityTitle(c), name: cities.cityLabel(c) })),
@@ -395,6 +399,12 @@ module.exports = NodeHelper.create({
       if (a === "peach") delete s.look.accent; else s.look.accent = a;
     }
     if ("wordgame" in patch) { s.wordgame = s.wordgame || {}; s.wordgame.source = patch.wordgame === "opensky" ? "opensky" : "nyt"; restartNeeded = true; }
+    // the Verse of the day card on Home and its Bible version (opensky.json → verse)
+    if ("verse" in patch) { s.verse = { ...(s.verse || {}), home: !!patch.verse }; if (!s.verse.version) s.verse.version = "NIV"; restartNeeded = true; }
+    if ("verseVersion" in patch) {
+      if (!verse.VERSIONS.includes(String(patch.verseVersion))) return this.sendSocketNotification("OS_SET_NOTICE", { type: "error", message: "Choose one of the Bible versions" });
+      s.verse = { ...(s.verse || {}), version: String(patch.verseVersion) }; restartNeeded = true;
+    }
     if ("photos" in patch) { s.photos = s.photos || {}; s.photos.enabled = !!patch.photos; restartNeeded = true; }
     // the photo screensaver's minutes (0 = off): the screen applies it right away (OPENSKY_SCREENSAVER), no restart
     if ("screensaver" in patch) {

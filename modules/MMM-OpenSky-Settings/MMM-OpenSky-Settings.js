@@ -302,6 +302,8 @@ Module.register("MMM-OpenSky-Settings", {
         <div class="ost-row">${this.toggle("photos", P.prefs.photos)}<span class="ost-label">Photo slideshow on Home</span></div>
         <div class="ost-row${P.prefs.photos ? "" : " off"}"><span class="ost-label">Photo screensaver</span><select class="ost-select" data-pref="screensaver" ${P.prefs.photos ? "" : "disabled"}>${(() => { const opts = [[0, "Off"], [1, "After 1 minute"], [3, "After 3 minutes"], [5, "After 5 minutes"], [10, "After 10 minutes"], [15, "After 15 minutes"], [30, "After 30 minutes"], [60, "After 1 hour"]]; if (!opts.some(([v]) => v === P.prefs.screensaver)) opts.push([P.prefs.screensaver, `After ${P.prefs.screensaver} minutes`]); return opts.map(([v, l]) => `<option value="${v}" ${v === P.prefs.screensaver ? "selected" : ""}>${l}</option>`).join(""); })()}</select></div>
         ${P.prefs.photos ? "" : `<div class="ost-note">The screensaver shows the photo slideshow's photos: switch that on to use it.</div>`}
+        <div class="ost-row">${this.toggle("verse", P.prefs.verse)}<span class="ost-label">Verse of the day on Home</span></div>
+        <div class="ost-row${P.prefs.verse ? "" : " off"}"><span class="ost-label">Bible version</span><select class="ost-select" data-pref="verseVersion" ${P.prefs.verse ? "" : "disabled"}>${(P.prefs.verseVersions || []).map((v) => `<option value="${esc(v)}" ${v === P.prefs.verseVersion ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></div>
         <div class="ost-row"><span class="ost-label">Trash day</span><select class="ost-select" data-pref="trashDay">${[["", "No pickup icons"], ["monday", "Monday"], ["tuesday", "Tuesday"], ["wednesday", "Wednesday"], ["thursday", "Thursday"], ["friday", "Friday"]].map(([v, l]) => `<option value="${v}" ${v === P.prefs.trashDay ? "selected" : ""}>${l}</option>`).join("")}</select></div>
         <div class="ost-note">Which lists show on Home, and on each person's Home: Set up from your phone → Lists.</div>
       </section>
@@ -368,6 +370,8 @@ Module.register("MMM-OpenSky-Settings", {
     box.querySelectorAll('[data-seg="wordgame"] button').forEach((b) => { b.onclick = () => this.savePrefs({ wordgame: b.dataset.v }); });
     box.querySelector('.ost-toggle[data-id="photos"]').onclick = () => this.savePrefs({ photos: !P.prefs.photos });
     box.querySelector('[data-pref="trashDay"]').onchange = (e) => this.savePrefs({ trashDay: e.target.value });
+    box.querySelector('.ost-toggle[data-id="verse"]').onclick = () => this.savePrefs({ verse: !P.prefs.verse });
+    box.querySelector('[data-pref="verseVersion"]').onchange = (e) => this.savePrefs({ verseVersion: e.target.value });
     box.querySelector('[data-pref="screensaver"]').onchange = (e) => {
       const minutes = Number(e.target.value);
       this.savePrefs({ screensaver: minutes });

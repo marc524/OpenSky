@@ -6,6 +6,7 @@
  * Countdowns card: CD_GET → CD_STATE {items, keepDays} (opensky.json → countdowns, lib/countdowns.js), and again after
  *   every change made on the screen (the Countdowns page), so Home shows it without a restart.
  * - GET /opensky-countdown/<id> → a countdown's photo (Home's card and the Countdowns page)
+ * Verse of the day: VERSE_GET {version} → VERSE {text, reference, version, date} | VERSE_ERROR {message} (lib/verse.js)
  */
 const NodeHelper = require("node_helper");
 const path = require("path");
@@ -13,6 +14,7 @@ const lib = (f) => require(path.join(global.root_path, "modules", "opensky-lib",
 const { createPhotoSource } = lib("photos.js");
 const { secret } = lib("secrets.js");
 const countdowns = lib("countdowns.js");
+const verse = lib("verse.js");
 
 module.exports = NodeHelper.create({
   start() {
@@ -41,6 +43,11 @@ module.exports = NodeHelper.create({
 
   async socketNotificationReceived(n, p) {
     if (n === "CD_GET") return this.sendSocketNotification("CD_STATE", countdowns.list());
+    if (n === "VERSE_GET") {
+      try { this.sendSocketNotification("VERSE", await verse.get(p && p.version)); }
+      catch (e) { console.error(`[OpenSky] verse of the day: ${e.message}`); this.sendSocketNotification("VERSE_ERROR", { message: e.message }); }
+      return;
+    }
     if (n === "PHOTO_INIT") {
       this.settings = p || {};
       this.source = createPhotoSource(this.settings, secret);
