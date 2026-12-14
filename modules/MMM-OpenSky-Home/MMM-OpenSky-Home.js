@@ -583,7 +583,7 @@ Module.register("MMM-OpenSky-Home", {
         add: () => send("OPENSKY_LIST_ADD"),
         check: (item, el) => send("OPENSKY_LIST_CHECK", { item, el }),
         edit: (item) => send("OPENSKY_LIST_EDIT", { item })
-      }, { alt: idx % 2 === 1 }));
+      }, { alt: idx % 2 === 1, compact: true }));
     });
   },
 

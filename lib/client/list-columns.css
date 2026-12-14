@@ -46,6 +46,14 @@
   cursor: pointer;
 }
 .lc-add-item svg { width: 20px; height: 20px; }
+/* compact (Home; from chelming/OpenSky, MIT): smaller title, a + at the end of the title row */
+.lc-compact .lc-list-head { min-height: 44px; }
+.lc-compact .lc-list-title { font-size: 20px; }
+.lc-compact .lc-add-item {
+  margin: 0 0 0 auto; flex: none; width: 44px; height: 44px; padding: 0; justify-content: center;
+  border: 0; border-radius: 50%; background: none; color: var(--list-accent);
+}
+.lc-compact .lc-add-item svg { width: 22px; height: 22px; }
 .lc-items {
   flex: 1;
   min-height: 0;
