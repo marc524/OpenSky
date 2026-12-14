@@ -1,0 +1,26 @@
+/* MMM-OpenSky-Quartiles */
+.qt-root { --qt-tile: #f6efe0; --qt-gold: #e3b341; }
+.qt-word { min-height: 40px; font-size: 32px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.qt-word.shake { animation: qt-shake .45s ease; }
+@keyframes qt-shake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-8px); } 40%, 60% { transform: translateX(8px); } }
+.qt-board { display: grid; grid-template-columns: repeat(4, 118px); grid-auto-rows: 84px; gap: 12px; }
+.qt-tile {
+  position: relative; border: 0; border-radius: 16px; background: var(--qt-tile); color: #1f2937;
+  font: inherit; font-size: 32px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em;
+  box-shadow: 0 3px 0 rgba(0,0,0,.12); display: flex; align-items: center; justify-content: center;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.qt-tile.done { background: #3fa564; color: #fff; }
+.qt-tile.on { background: #1f2937; color: #fff; box-shadow: none; transform: translateY(2px); }
+.qt-tile.drag { z-index: 2; opacity: .92; box-shadow: 0 10px 22px rgba(0,0,0,.3); cursor: grabbing; }
+.qt-tile.over { outline: 4px dashed #6b7280; outline-offset: 2px; }
+.qt-tile i { position: absolute; top: 6px; right: 10px; font-style: normal; font-size: 14px; font-weight: 700; opacity: .8; }
+.qt-tile.locked { border: 3px solid #6b7280; }
+.qt-lock { position: absolute; top: 6px; left: 8px; width: 16px; height: 16px; opacity: .8; }
+.qt-foot { min-height: 60px; }
+.qt-found { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; max-height: 250px; overflow: auto; }
+.qt-chip { border-radius: 999px; padding: 5px 14px; background: #eef0f3; font-size: 17px; font-weight: 700; text-transform: uppercase; }
+.qt-chip.t4 { background: var(--qt-gold); }
+.qt-hints { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.qt-hints .gm-btn { padding: 10px 12px; font-size: 17px; }
+.qt-reveal { margin-top: 12px; font-size: 18px; font-weight: 600; color: #374151; }

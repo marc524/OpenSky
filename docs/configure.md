@@ -73,7 +73,7 @@ These are the buttons on the left, in this order. The first one is where the scr
 | `meals` | the week's meals, a day per box; plan meals with + (needs a meal plan: [Meals](#meals)) |
 | `countdowns` | every countdown large, with its photo; add or remove them right there ([Countdowns](#countdowns)) |
 | `chores` | a card per person with today's chores, streaks and points (see [Chores](#chores)) |
-| `wordgame` | a daily five-letter word puzzle (one shared board a day; with [People](#people-who-a-calendar-or-list-belongs-to), a board and stats for each person) |
+| `wordgame` | the **Games** page: the daily five-letter word puzzle, NYT's **Connections** and **Strands**, and **Quartiles**, each person with their own boards and stats (see [Games](#games)) |
 | `weather` | the full forecast: now, the next 24 hours, plan around it, this week, rain radar and up to 6 other cities ([Weather](#weather)) |
 | `timer` | kitchen timers with a chime |
 | `music` | **add-on**: what's playing on the screen's speakers, with play / pause / skip and the volume — see [music.md](music.md) |
@@ -92,9 +92,24 @@ the strip as before, with Sleep and Settings at the bottom. (From [chelming/Open
 (fetched by the Pi). If NYT can't be reached, OpenSky's own word for the day is used (the page says so) and NYT is
 tried again until someone guesses. For OpenSky's own words only: `"wordgame": { "source": "opensky" }`.
 A word you know is real but isn't accepted? Add it: `"wordgame": { "extraWords": ["emoji"] }`.
-With [People](#people-who-a-calendar-or-list-belongs-to) set up, the page first asks *Who's playing?*: everyone has their
-own board and their own stats (wordgame.json → `players`). *Switch player* changes person; the screen forgets who was
-playing when it goes back to Home on its own. (From chelming/OpenSky, MIT.)
+
+<a id="games"></a>
+**Games page** (from chelming/OpenSky, MIT): four daily games under one page, with tabs (the page key is still
+`wordgame`). With [People](#people-who-a-calendar-or-list-belongs-to) set up it first asks **Who's playing?** (once, for
+all four games) and each person has their own boards and stats. **Switch** (top right) changes person; the idle reset
+and opening the page again go back to the question. If a person is picked in the top bar's circles, the page starts as
+them and doesn't ask; picking another circle switches to them. Without People there is one shared family board.
+- **Connections** and **Strands** are the New York Times' public daily puzzles, fetched by the Pi; the answers stay on
+  the Pi until a group or word is found. If NYT can't be reached the page says so and tries again every 10 minutes.
+  Connections has **Show a clue** (names a group you haven't solved, never its words). Strands: tap letters side by side
+  (diagonals too), tap the last one again to check; three other real words earn a hint.
+- **Quartiles** (20 letter tiles; tap one to four in order to spell words, find the five hidden four-tile words) is the
+  day's puzzle from the independent site quartileswordgame.com (one request a day; not a feed that site promises, so it
+  can break). Hints: the theme, word counts, first letters, show a word, and a crossword clue (cached in
+  `quartiles-clues.json`). Drag a tile onto another to swap them; double-tap a tile to lock it in place for shuffles;
+  **Shuffle rest** puts found quartiles on top.
+- Boards and stats are kept in `wordgame.json`, `connections.json`, `strands.json` and `quartiles.json` next to
+  `opensky.json` (all in backups). Renaming a person on the phone moves their boards and stats too.
 
 ## Web pages on the screen (Smart Home, cameras…)
 Any web page can be a page of its own — a Home Assistant dashboard, a camera, a school portal, a recipe site.

@@ -17,6 +17,10 @@ config/meals.json*
 config/chores.json*
 config/device.json*
 config/wordgame.json*
+config/connections.json*
+config/strands.json*
+config/quartiles.json*
+config/quartiles-clues.json
 config/backup-status.json
 config/*.damaged-*
 config/countdown-photos/

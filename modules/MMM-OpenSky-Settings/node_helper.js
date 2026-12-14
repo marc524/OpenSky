@@ -288,7 +288,7 @@ module.exports = NodeHelper.create({
     const s = this.readSettings();
     const names = { home: "Home", calendar: "Calendar", lists: "Lists", countdowns: "Countdowns", chores: "Chores",
       ...(s.meals && ["local", "mealie", "both"].includes(s.meals.provider) ? { meals: "Meals" } : {}),   // (the Meals page needs a meal plan: phone setup → Meals)
-      wordgame: "Word Game", weather: "Weather", timer: "Timer", music: "Music" };
+      wordgame: "Games", weather: "Weather", timer: "Timer", music: "Music" };
     for (const [k, e] of Object.entries(s.embeds || {})) names[k] = (e && e.title) || k;
     const pages = Array.isArray(s.pages) ? s.pages.filter((p) => names[p]) : ["home", "timer"];
     this.sendSocketNotification("OS_SET_PREFS", {

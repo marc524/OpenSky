@@ -49,7 +49,7 @@ const PAGE_INFO = {
   chores: { label: "Chores", icon: "chores" },
   meals: { label: "Meals", icon: "food" },
   smarthome: { label: "Smart Home" },
-  wordgame: { label: "Word Game" },
+  wordgame: { label: "Games", icon: "wordgame" },   // key kept for existing settings: Word Game, Connections, Strands, Quartiles
   weather: { label: "Weather", icon: "cloud" },
   timer: { label: "Timer" },
   music: { label: "Music" }
@@ -233,15 +233,23 @@ const PAGES = {
     position: "fullscreen_above",
     config: { columns: (s.lists && s.lists.columns) || 4 }
   }],
-  wordgame: () => [{
-    module: "MMM-OpenSky-WordGame",
-    position: "fullscreen_above",
-    config: {
-      source: (s.wordgame && s.wordgame.source === "opensky") ? "opensky" : "nyt",
-      extraWords: (s.wordgame && Array.isArray(s.wordgame.extraWords)) ? s.wordgame.extraWords : [],
-      people: profiles   // each person plays their own board; none configured = one shared family board
-    }
-  }],
+  // the Games page (from chelming/OpenSky, MIT): a hub (who's playing + game tabs) and the four games on this one page;
+  // each person has their own boards and stats
+  wordgame: () => [
+    { module: "MMM-OpenSky-Games", position: "fullscreen_above", config: { people: profiles } },
+    {
+      module: "MMM-OpenSky-WordGame",
+      position: "fullscreen_above",
+      config: {
+        source: (s.wordgame && s.wordgame.source === "opensky") ? "opensky" : "nyt",
+        extraWords: (s.wordgame && Array.isArray(s.wordgame.extraWords)) ? s.wordgame.extraWords : [],
+        people: profiles   // each person plays their own board; none configured = one shared family board
+      }
+    },
+    { module: "MMM-OpenSky-Connections", position: "fullscreen_above", config: { people: profiles } },
+    { module: "MMM-OpenSky-Strands", position: "fullscreen_above", config: { people: profiles } },
+    { module: "MMM-OpenSky-Quartiles", position: "fullscreen_above", config: { people: profiles } }
+  ],
   meals: () => [{
     module: "MMM-OpenSky-MealsPage",
     position: "fullscreen_above",

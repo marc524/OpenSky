@@ -4,8 +4,8 @@
   --wg-y: #e3b341;   /* in the word */
   --wg-b: #a1a7b0;   /* not in the word */
   position: fixed;
-  top: 92px; bottom: 22px;
-  left: var(--os-content-left, 112px); right: 24px;
+  top: calc(var(--os-content-top, 92px) + var(--gh-bar, 64px)); bottom: var(--os-content-bottom, 22px);
+  left: var(--os-content-left, 112px); right: var(--os-content-right, 24px);
   display: flex; flex-direction: column; gap: 14px;
   color: #1f2937; text-align: left; font-family: inherit;
   user-select: none;
@@ -31,6 +31,7 @@
 .wg-board { display: grid; grid-template-rows: repeat(6, 80px); gap: 10px; }
 .wg-row { display: grid; grid-template-columns: repeat(5, 80px); gap: 10px; }
 .wg-tile {
+  box-sizing: border-box; min-height: 0; overflow: hidden; line-height: 1;   /* a letter never makes its tile taller than the row */
   display: flex; align-items: center; justify-content: center;
   border: 3px solid #e5e7eb; border-radius: 14px; background: #fff;
   font-size: 40px; font-weight: 800; text-transform: uppercase; color: #1f2937;
@@ -86,12 +87,38 @@
 .wg-bar { min-width: 28px; padding: 4px 10px; border-radius: 8px; background: #d9dce1; color: #374151; text-align: right; box-sizing: border-box; }
 .wg-bar.today { background: var(--wg-g); color: #fff; }
 
-/* ---------- who's playing (each person their own board; from chelming/OpenSky, MIT) ---------- */
-.wg-switch { margin-left: auto; order: 3; border: 0; border-radius: 999px; padding: 10px 20px; background: #eef0f3; color: #1f2937; font: inherit; font-size: 17px; font-weight: 700; }
-.wg-head .wg-sub { order: 2; }
-.wg-who { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; border-radius: 26px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 28px rgba(31,41,55,.07); }
-.wg-who-q { font-size: 34px; font-weight: 800; }
-.wg-who-row { display: flex; flex-wrap: wrap; gap: 22px; justify-content: center; max-width: 90%; }
-.wg-person { display: flex; flex-direction: column; align-items: center; gap: 12px; border: 0; background: none; font: inherit; font-size: 22px; font-weight: 700; color: #1f2937; padding: 8px 14px; }
-.wg-av { width: 108px; height: 108px; border-radius: 50%; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 48px; font-weight: 800; }
-.wg-av img { width: 100%; height: 100%; object-fit: cover; }
+/* ---------- compact layout (small screens, big text) ---------- */
+html[data-layout="compact"] .wg-root { gap: 8px; }
+html[data-layout="compact"] .wg-title { font-size: 26px; gap: 10px; }
+html[data-layout="compact"] .wg-logo { width: 38px; height: 38px; border-radius: 10px; }
+html[data-layout="compact"] .wg-logo i { font-size: 22px; }
+html[data-layout="compact"] .wg-sub { font-size: 15px; }
+html[data-layout="compact"] .wg-body { grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; }
+html[data-layout="compact"] .wg-play { gap: 14px; border-radius: 20px; }
+html[data-layout="compact"] .wg-board { grid-template-rows: repeat(6, 54px); gap: 6px; }
+html[data-layout="compact"] .wg-row { grid-template-columns: repeat(5, 54px); gap: 6px; }
+html[data-layout="compact"] .wg-keys { gap: 6px; }
+html[data-layout="compact"] .wg-krow { gap: 5px; }
+html[data-layout="compact"] .wg-key { width: 56px; height: 48px; border-radius: 10px; font-size: 21px; }
+html[data-layout="compact"] .wg-key.wide { width: 92px; font-size: 16px; }
+html[data-layout="compact"] .wg-key svg { width: 26px; height: 26px; }
+html[data-layout="compact"] .wg-side { gap: 12px; }
+html[data-layout="compact"] .wg-card { padding: 14px 18px; border-radius: 20px; }
+html[data-layout="compact"] .wg-big { font-size: 26px; }
+html[data-layout="compact"] .wg-small { font-size: 15px; margin-top: 4px; }
+html[data-layout="compact"] .wg-next { margin-top: 8px; font-size: 15px; }
+html[data-layout="compact"] .wg-card-title { margin-bottom: 8px; font-size: 12px; }
+html[data-layout="compact"] .wg-nums { margin-bottom: 12px; }
+html[data-layout="compact"] .wg-nums b { font-size: 26px; }
+html[data-layout="compact"] .wg-dist { gap: 4px; }
+html[data-layout="compact"] .wg-drow { font-size: 14px; }
+html[data-layout="compact"] .wg-bar { padding: 2px 8px; }
+
+/* ---------- portrait: the board and keyboard on top, the result and stats below ---------- */
+html[data-layout="portrait"] .wg-title { white-space: nowrap; }
+html[data-layout="portrait"] .wg-head { flex-wrap: wrap; gap: 4px 18px; }
+html[data-layout="portrait"] .wg-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 20px; }
+html[data-layout="portrait"] .wg-play { padding: 20px 0; gap: 22px; }
+html[data-layout="portrait"] .wg-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: start; gap: 20px; }
+html[data-layout="compact"] .wg-tile { font-size: 30px; border-width: 2px; }
+
