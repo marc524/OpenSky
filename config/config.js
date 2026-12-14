@@ -147,7 +147,7 @@ if (mealsOn && mealSettings.calendar) {
 // Lists (groceries, to-dos…): on-device by default; Todoist with a token in secrets.json
 const listSettings = s.lists || {};
 const familyLists = (Array.isArray(listSettings.lists) ? listSettings.lists : []).filter((l) => l && l.name)
-  .map((l) => ({ name: String(l.name), color: l.color || null, profiles: linkedProfiles(l.profiles), ...(l.home === false ? { home: false } : {}), provider: ["todoist", "homeassistant", "mealie"].includes(l.provider) ? l.provider : "local",
+  .map((l) => ({ name: String(l.name), color: l.color || null, profiles: linkedProfiles(l.profiles), ...(l.home === false ? { home: false } : {}), ...(l.personHome === false ? { personHome: false } : {}), provider: ["todoist", "homeassistant", "mealie"].includes(l.provider) ? l.provider : "local",
     ...(l.project ? { project: String(l.project) } : {}), ...(l.projectId ? { projectId: String(l.projectId) } : {}),
     ...(l.shoppingList ? { shoppingList: String(l.shoppingList) } : {}), ...(l.shoppingListId ? { shoppingListId: String(l.shoppingListId) } : {}),
     ...(l.entity ? { entity: String(l.entity) } : {}) }));

@@ -11,7 +11,8 @@
  * Lists card: whatever list providers broadcast as OPENSKY_LISTS { source, lists: [{ id, title, color, items, loaded, error }] }
  *   (an item with done: true is shown checked — e.g. while its Undo is offered).
  *   "Add item" → OPENSKY_LIST_ADD {source, listId}; circle → OPENSKY_LIST_CHECK {source, listId, item, el};
- *   text → OPENSKY_LIST_EDIT {source, listId, item}. A list with home: false ("Show on Home" off on the phone) stays off Home.
+ *   text → OPENSKY_LIST_EDIT {source, listId, item}. A list with home: false ("Show on Home" off on the phone) stays off the
+ *   everyday Home; with personHome: false ("Show on their Home" off) off Home while one of its people is picked.
  *   No lists → the calendar takes the whole left side (full-height days).
  *   With a person picked in the top bar (OPENSKY_PROFILE_FILTER), their chores come first (from the Chores page module:
  *   OPENSKY_CHORES {board}); ticking one → OPENSKY_CHORE_TOGGLE {id, name}.
@@ -606,7 +607,7 @@ Module.register("MMM-OpenSky-Home", {
   /* ======================= lists ======================= */
   renderLists() {
     if (!this.root) return;
-    const all = [...this.lists.entries()].flatMap(([source, lists]) => lists.filter((l) => l.home !== false).map((l) => ({ ...l, source })));
+    const all = [...this.lists.entries()].flatMap(([source, lists]) => lists.filter((l) => (this.picked ? l.personHome !== false : l.home !== false)).map((l) => ({ ...l, source })));
     const chores = this.picked ? this.choreBoard.find((b) => b.name === this.picked) : null;
     const card = this.root.querySelector(".hd-lists");
     const count = Math.min(4, all.length + (chores ? 1 : 0));

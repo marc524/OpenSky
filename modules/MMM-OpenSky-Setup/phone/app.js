@@ -514,7 +514,7 @@
   function listsCard() {
     const L = S.lists, rows = el("div", { class: "rows" });
     const where = (l) => l.provider === "todoist" ? `Todoist${l.project && l.project !== l.name ? ` · project “${l.project}”` : ""}` : l.provider === "homeassistant" ? `Home Assistant · ${l.entity || "?"}` : l.provider === "mealie" ? `Mealie · ${l.shoppingList || "shopping list"}` : "On this screen";
-    L.lists.forEach((l, i) => rows.append(row(hex(l.color || "blue"), l.name, where(l) + (l.home === false ? " · not on Home" : ""), () => editList(i))));
+    L.lists.forEach((l, i) => rows.append(row(hex(l.color || "blue"), l.name, where(l) + (l.home === false && (l.personHome === false || !linked(l).length) ? " · not on Home" : l.home === false ? " · only on their Home" : l.personHome === false && linked(l).length ? " · not on their Home" : ""), () => editList(i))));
     if (!L.lists.length) rows.append(el("p", { class: "empty" }, "No lists yet."));
     const usesTodoist = L.lists.some((l) => l.provider === "todoist"), usesHA = L.lists.some((l) => l.provider === "homeassistant");
     return section("lists", "lists", "Lists", "Groceries, to-dos… choose which show on Home",
@@ -556,12 +556,13 @@
 
   function editList(i) {
     const l = S.lists.lists[i];
-    let color = l.color || "blue", who = linked(l), home = l.home !== false;
+    let color = l.color || "blue", who = linked(l), home = l.home !== false, personHome = l.personHome !== false;
     sheet(l.name, (b) => {
       b.append(colorField(color, (v) => { color = v; }), whoField(who, (n) => { who = n; }),
-        el("div", { class: "line" }, el("span", {}, el("b", {}, "Show on Home"), el("small", {}, "Under the calendar (up to four lists). The Lists page always has every list.")), toggle(home, (v) => { home = v; }, "Show on Home")));
+        el("div", { class: "line" }, el("span", {}, el("b", {}, "Show on Home"), el("small", {}, "The everyday Home, under the calendar (up to four lists). The Lists page always has every list.")), toggle(home, (v) => { home = v; }, "Show on Home")),
+        el("div", { class: "line" }, el("span", {}, el("b", {}, "Show on their Home"), el("small", {}, "Home when a person this list is for is picked at the top, next to their chores. Needs “Who is it for?” above.")), toggle(personHome, (v) => { personHome = v; }, "Show on their Home")));
       if (l.provider !== "todoist" && l.provider !== "mealie") b.append(el("p", { class: "hint" }, "Removing the list takes it off the screen; its items stay saved on the Pi."));
-    }, [["Remove", "danger", () => { S.lists.lists.splice(i, 1); change(); render(); }], ["Done", "primary", () => { l.color = color; setLinks(l, who); if (home) delete l.home; else l.home = false; change(); render(); }]]);
+    }, [["Remove", "danger", () => { S.lists.lists.splice(i, 1); change(); render(); }], ["Done", "primary", () => { l.color = color; setLinks(l, who); if (home) delete l.home; else l.home = false; if (personHome) delete l.personHome; else l.personHome = false; change(); render(); }]]);
   }
 
   // Upload to / delete from the Pi's photo folder (the folder as last saved)

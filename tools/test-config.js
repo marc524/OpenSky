@@ -180,10 +180,11 @@ ok("30 Chores page: its module with the people and Monday weeks; the PIN isn't i
   !!chm && chm.config.people.map((p) => p.name).join() === "Tess,Toby" && chm.config.firstDayOfWeek === 1 && !/97531/.test(JSON.stringify(ch)), chm && chm.config);
 
 // Home: which lists show there ("Show on Home" off → home: false), and the people for the picked person's chores
-const hl = build({ pages: ["home", "lists"], profiles: [{ name: "Tess", color: "pink" }], lists: { lists: [{ name: "Groceries" }, { name: "Garage", home: false }, { name: "Tess", home: true }] } });
+const hl = build({ pages: ["home", "lists"], profiles: [{ name: "Tess", color: "pink" }], lists: { lists: [{ name: "Groceries" }, { name: "Garage", home: false }, { name: "Tess", home: true, personHome: false }, { name: "Tess's", profiles: ["Tess"], home: false }] } });
 const hlLists = mod(hl, "MMM-OpenSky-Lists").config.lists;
-ok("31 Home lists: a list with Show on Home off says so (home: false); the others say nothing; Home gets the people",
-  hlLists.map((l) => `${l.name}:${l.home === false ? "off" : "on"}`).join() === "Groceries:on,Garage:off,Tess:on" && !("home" in hlLists[2])
+ok("31 Home lists: Show on Home off → home: false, Show on their Home off → personHome: false; the others say nothing; Home gets the people",
+  hlLists.map((l) => `${l.name}:${l.home === false ? "off" : "on"}/${l.personHome === false ? "off" : "on"}`).join() === "Groceries:on/on,Garage:off/on,Tess:on/off,Tess's:off/on"
+  && !("home" in hlLists[2]) && !("personHome" in hlLists[3])
   && mod(hl, "MMM-OpenSky-Home").config.people.map((p) => p.name).join() === "Tess", hlLists);
 
 fs.rmSync(tmp, { recursive: true, force: true });
