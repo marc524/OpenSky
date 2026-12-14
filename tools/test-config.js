@@ -155,6 +155,10 @@ ok("28 a Mealie shopping list keeps its list id; Mealie's address and token neve
   mod(mb, "MMM-OpenSky-Lists").config.lists[0].provider === "mealie" && mod(mb, "MMM-OpenSky-Lists").config.lists[0].shoppingListId === "bbbbbbbb-2222"
   && !/mealie-tok-testers|testers\.lan/.test(JSON.stringify(mb)));
 
+// The sidebar's More (from chelming/OpenSky): nav.more → the Sidebar's `more`, in the order of pages
+const nv = mod(build({ pages: ["home", "lists", "timer", "countdowns"], nav: { more: ["countdowns", "home", "timer", "weather", "nope"] } }), "MMM-OpenSky-Sidebar").config;
+ok("29 More: only pages that are on (not Home, not unknown or switched off), in the order of pages; no nav → empty",
+  JSON.stringify(nv.more) === '["timer","countdowns"]' && nv.pages.length === 4 && JSON.stringify(mod(build({ pages: ["home", "timer"] }), "MMM-OpenSky-Sidebar").config.more) === "[]", nv.more);
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`SUMMARY pass=${passed} fail=${failed}`);

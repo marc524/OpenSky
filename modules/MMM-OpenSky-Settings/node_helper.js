@@ -293,6 +293,7 @@ module.exports = NodeHelper.create({
     const pages = Array.isArray(s.pages) ? s.pages.filter((p) => names[p]) : ["home", "timer"];
     this.sendSocketNotification("OS_SET_PREFS", {
       pages, names,
+      more: s.nav && Array.isArray(s.nav.more) ? s.nav.more.filter((p) => names[p] && p !== "home") : [],   // pages in the sidebar's More
       prefs: {
         accent: accent.normalize(s.look && s.look.accent) || "peach",   // (checked: it goes into the panel's HTML)
         wordgame: (s.wordgame && s.wordgame.source) === "opensky" ? "opensky" : "nyt",
@@ -378,6 +379,14 @@ module.exports = NodeHelper.create({
       catch (e) { return this.sendSocketNotification("OS_SET_NOTICE", { type: "error", message: e.message }); }
     }
     if (Array.isArray(patch.pages) && patch.pages.length) { s.pages = patch.pages.map(String).filter((p) => /^[a-z][a-z0-9-]{0,30}$/.test(p)); restartNeeded = true; }
+    // the pages in the sidebar's More pop-up (opensky.json → nav.more; Home never); none left = no nav.more
+    if (Array.isArray(patch.more)) {
+      const more = [...new Set(patch.more.map(String).filter((p) => p !== "home" && /^[a-z][a-z0-9-]{0,30}$/.test(p)))];
+      s.nav = { ...(s.nav && typeof s.nav === "object" ? s.nav : {}), more };
+      if (!more.length) delete s.nav.more;
+      if (!Object.keys(s.nav).length) delete s.nav;
+      restartNeeded = true;
+    }
     if ("accent" in patch) {
       // a palette color or a color code (#rgb / #rrggbb, stored as #rrggbb); peach is the default, so it's left out
       const a = accent.normalize(patch.accent);

@@ -90,6 +90,14 @@ const notice = () => (sent.filter(([n]) => n === "OS_SET_NOTICE").pop() || [])[1
   ok("13 a remove whose name doesn't match its place removes the named city (Portland), not the first (Rome)",
     S().weather.cities.length === 1 && S().weather.cities[0].name === "Rome", S().weather.cities.map((c) => c.name));
 
+  // 14-15 the sidebar's More (opensky.json → nav.more): pages in, Home never, a restart asked for; emptied → no nav left
+  sent.length = 0;
+  await h.socketNotificationReceived("OS_SET_PREFS_SAVE", { patch: { more: ["timer", "home", "countdowns", "timer", "../x"] } });
+  ok("14 More: Timer and Countdowns saved in nav.more (Home, repeats and bad keys dropped), restart asked for, sent back",
+    JSON.stringify(S().nav) === '{"more":["timer","countdowns"]}' && prefs().restartNeeded === true && Array.isArray(prefs().more) && S().weather.cities.length === 1, { nav: S().nav, more: prefs().more });
+  await h.socketNotificationReceived("OS_SET_PREFS_SAVE", { patch: { more: [] } });
+  ok("15 nothing in More → nav removed from opensky.json", !("nav" in S()), S().nav);
+
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(`SUMMARY pass=${passed} fail=${failed}`);
   process.exit(failed ? 1 : 0);

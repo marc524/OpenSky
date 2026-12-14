@@ -289,6 +289,10 @@ const pages = (Array.isArray(s.pages) && s.pages.length ? s.pages : ["home", "ti
   return false;
 });
 const pageModules = pages.map((p) => PAGES[p]());
+// The sidebar's More button (from chelming/OpenSky, MIT): opensky.json → nav.more = [page keys]. Those pages leave the strip and
+// open from a pop-up grid that also holds Sleep and Settings. Home always stays on the strip; unknown or switched-off pages are
+// ignored; the order is the order of `pages`. Nothing in More = the strip as before.
+const navMore = pages.filter((p) => p !== "home" && s.nav && Array.isArray(s.nav.more) && s.nav.more.map(String).includes(p));
 const familyName = String((s.family && s.family.name) || "").trim();
 
 const loc = s.location || {};
@@ -335,6 +339,7 @@ const fixed = [
       idleReturnMinutes: (s.sidebar && Number.isFinite(s.sidebar.idleReturnMinutes)) ? s.sidebar.idleReturnMinutes : 5,
       screenServiceUrl: (s.screen && s.screen.serviceUrl) || null,
       showSettings: true,
+      more: navMore,
       accent: accentOf(s.look && s.look.accent),
       scale: (s.look && s.look.scale) || "auto"
     }

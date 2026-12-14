@@ -4,6 +4,9 @@
  *   The Home tile shows the family's initial as a badge.
  * - Sleep: asks the OpenSky screen service to turn the screen off when one is configured (`screenServiceUrl`);
  *   otherwise it shows a black "soft sleep" cover that the next touch removes. Works on any screen.
+ * - More (from chelming/OpenSky, MIT): pages in `more` (opensky.json → nav.more) leave the strip; one More button at the
+ *   bottom opens a pop-up grid with them plus Settings and Sleep. It closes on a pick, a tap outside, the ×, Escape or
+ *   auto-return. The More button lights up while one of its pages shows. Nothing in More = Sleep and Settings at the bottom.
  * - Auto-return: after `idleReturnMinutes` without a touch, popups close, views reset and it goes back to the
  *   first page (not while a timer is running or ringing on the Timer page). 0 = off.
  *
@@ -19,6 +22,7 @@ Module.register("MMM-OpenSky-Sidebar", {
     screenServiceUrl: null,      // e.g. "http://127.0.0.1:5000" when the OpenSky screen service is installed
     idleReturnMinutes: 5,
     showSettings: false,         // true once a settings page/module is installed
+    more: [],                    // page keys in the More pop-up (opensky.json → nav.more, checked by config.js)
     accent: null,                // opensky.json → look.accent: a palette color name ("teal") or "#rrggbb"; null = peach
     scale: "auto",               // opensky.json → look.scale: "auto" fits the 1920×1080 design to the screen; or a number (e.g. 1.2)
     ui: { width: 92, gap: 8, tile: 76, icon: 28, font: 12 }
@@ -38,6 +42,7 @@ Module.register("MMM-OpenSky-Sidebar", {
     this.applyAccent(this.config.accent);
     this.applyScale();
     window.addEventListener("resize", () => this.applyScale());
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") this.closeMore(); });
   },
 
   // OpenSky is laid out for 1920×1080; other screens get the same layout scaled to fit (a 1280×720 screen at 2/3,
@@ -101,6 +106,7 @@ Module.register("MMM-OpenSky-Sidebar", {
     const timerPage = this.config.pages.find((p) => p.key === "timer");
     if (timerPage && this.activeIndex === timerPage.index && this.timerBusy()) return;
     Log.info(`${this.name}: idle, returning to the first page`);
+    this.closeMore();
     this.sendNotification("OPENSKY_IDLE_RESET");
     this.sendNotification("HIDE_KEYBOARD");
     if (this.activeIndex !== 0) this.goPage(0);
@@ -118,15 +124,22 @@ Module.register("MMM-OpenSky-Sidebar", {
     wrap.innerHTML = `<div class="os-side-track"></div><div class="os-side-col"></div>`;
     const col = wrap.querySelector(".os-side-col");
 
-    this.config.pages.forEach((p) => {
+    const more = this.morePages();
+    this.config.pages.filter((p) => !more.includes(p)).forEach((p) => {
       const icon = p.key === "home" ? `<span class="os-badge">${this.escape(this.config.familyInitial)}</span>` : this.icon(p.icon || p.key);
       col.appendChild(this.tile(`page-${p.key}`, icon, p.label, () => this.goPage(p.index)));
     });
     const spacer = document.createElement("div");
     spacer.className = "os-side-spacer";
     col.appendChild(spacer);
-    col.appendChild(this.tile("sleep", this.icon("sleep"), "Sleep", () => this.sleep(), true));
-    if (this.config.showSettings) col.appendChild(this.tile("settings", this.icon("settings"), "Settings", () => this.sendNotification("OPENSKY_SETTINGS_OPEN"), true));
+    if (more.length) {
+      col.appendChild(this.tile("more", this.icon("more"), "More", () => this.toggleMore()));
+    } else {
+      col.appendChild(this.tile("sleep", this.icon("sleep"), "Sleep", () => this.sleep(), true));
+      if (this.config.showSettings) col.appendChild(this.tile("settings", this.icon("settings"), "Settings", () => this.sendNotification("OPENSKY_SETTINGS_OPEN"), true));
+    }
+    this.wrap = wrap;
+    this.moreEl = null;
     this.col = col;
     this.syncActive();
     return wrap;
@@ -141,13 +154,55 @@ Module.register("MMM-OpenSky-Sidebar", {
     return b;
   },
 
+  // the pages that live in More (none: no More button)
+  morePages() {
+    const keys = Array.isArray(this.config.more) ? this.config.more : [];
+    return this.config.pages.filter((p) => p.key !== "home" && keys.includes(p.key));
+  },
+
+  // The More pop-up: a dimmed layer beside the strip with a card of icon + label buttons (the More pages, then Settings and Sleep)
+  toggleMore() {
+    if (this.moreEl && !this.moreEl.hidden) return this.closeMore();
+    if (!this.moreEl) {
+      const el = document.createElement("div");
+      el.className = "os-moremenu";
+      el.hidden = true;
+      el.innerHTML = `<div class="os-more-panel" role="dialog" aria-label="More"><div class="os-more-head"><span>More</span><button class="os-more-x" aria-label="Close">${this.icon("close")}</button></div><div class="os-more-grid"></div></div>`;
+      const grid = el.querySelector(".os-more-grid");
+      const item = (icon, label, handler, page) => {
+        const b = document.createElement("button");
+        b.className = `os-more-item${page ? "" : " util"}`;
+        if (page) b.dataset.page = page;
+        b.innerHTML = `<span class="os-more-chip">${icon}</span><span class="os-more-label">${this.escape(label)}</span>`;
+        b.onclick = () => { this.closeMore(); handler(); };
+        grid.appendChild(b);
+      };
+      this.morePages().forEach((p) => item(this.icon(p.icon || p.key), p.label, () => this.goPage(p.index), p.key));
+      if (this.config.showSettings) item(this.icon("settings"), "Settings", () => this.sendNotification("OPENSKY_SETTINGS_OPEN"));
+      item(this.icon("sleep"), "Sleep", () => this.sleep());
+      grid.style.setProperty("--cols", String(Math.max(1, Math.min(4, grid.children.length))));
+      el.onclick = (e) => { if (e.target === el || e.target.closest(".os-more-x")) this.closeMore(); };   // the dimmed area or the × closes it
+      this.wrap.appendChild(el);
+      this.moreEl = el;
+    }
+    this.sendNotification("HIDE_KEYBOARD");
+    this.moreEl.hidden = false;
+    this.syncActive();
+  },
+
+  closeMore() { if (this.moreEl) this.moreEl.hidden = true; },
+
+  // the tile that stands for the current page: its own button, or More when the page is in More
   syncActive() {
     if (!this.col) return;
     const page = this.config.pages.find((p) => p.index === this.activeIndex);
-    this.col.querySelectorAll(".os-tile").forEach((el) => el.classList.toggle("active", !!page && el.dataset.key === `page-${page.key}`));
+    const key = !page ? null : this.morePages().includes(page) ? "more" : `page-${page.key}`;
+    this.col.querySelectorAll(".os-tile").forEach((el) => el.classList.toggle("active", el.dataset.key === key));
+    if (this.moreEl) this.moreEl.querySelectorAll(".os-more-item[data-page]").forEach((el) => el.classList.toggle("active", !!page && el.dataset.page === page.key));
   },
 
   goPage(index) {
+    this.closeMore();
     this.activeIndex = index;
     this.sendNotification("PAGE_CHANGED", index);
     this.syncActive();

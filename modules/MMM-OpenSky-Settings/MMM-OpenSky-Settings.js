@@ -256,11 +256,12 @@ Module.register("MMM-OpenSky-Settings", {
       ${this.webForm ? this.webFormHtml(P, esc) : ""}
       <section class="ost-section">
         <h3>Pages</h3>
-        <div class="ost-note">The buttons down the left side, top to bottom.</div>
+        <div class="ost-note">The buttons down the left side, top to bottom. <b>In More</b> moves a page into the More button at the bottom, with Settings and Sleep.</div>
         ${all.map((k) => { const on = P.pages.includes(k), i = P.pages.indexOf(k); return `
           <div class="ost-row ost-page${on ? "" : " off"}" data-page="${esc(k)}">
             <span class="ost-label">${(P.embeds || []).some((e) => e.key === k) ? `<span class="ost-page-ic">${window.OpenSkyIcons.svg(P.embeds.find((e) => e.key === k).icon)}</span>` : ""}${esc(P.names[k])}</span>
             ${(P.embeds || []).some((e) => e.key === k) ? `<button class="ost-btn ost-small ost-edit-web" data-key="${esc(k)}">Edit</button>` : ""}
+            ${on && k !== "home" ? `<button class="ost-btn ost-small ost-more-btn${(P.more || []).includes(k) ? " on" : ""}" aria-pressed="${(P.more || []).includes(k)}">In More</button>` : ""}
             <span class="ost-order">${on ? `<button class="ost-mini" data-move="-1" ${i === 0 ? "disabled" : ""} aria-label="Up">▲</button><button class="ost-mini" data-move="1" ${i === P.pages.length - 1 ? "disabled" : ""} aria-label="Down">▼</button>` : ""}</span>
             ${this.toggle(`page-${k}`, on)}
           </div>`; }).join("")}
@@ -298,6 +299,8 @@ Module.register("MMM-OpenSky-Settings", {
         if (!pages.length) return window.OpenSkyToast("Keep at least one page", "error");
         this.savePrefs({ pages });
       };
+      const mb = row.querySelector(".ost-more-btn");
+      if (mb) mb.onclick = () => { const more = P.more || []; this.savePrefs({ more: more.includes(k) ? more.filter((x) => x !== k) : [...more, k] }); };
       row.querySelectorAll("[data-move]").forEach((b) => { b.onclick = () => { const pages = [...P.pages], i = pages.indexOf(k), j = i + Number(b.dataset.move); [pages[i], pages[j]] = [pages[j], pages[i]]; this.savePrefs({ pages }); }; });
     });
     box.querySelector(".ost-add-web").onclick = () => { this.webForm = { title: "", url: "", icon: "globe", pin: "" }; this.renderPrefs(); this.focusWebForm(); };

@@ -745,16 +745,26 @@
     for (const [k, e] of Object.entries(S.embeds)) names[k] = (e && e.title) || k;
     const all = [...S.pages.filter((p) => names[p]), ...Object.keys(names).filter((k) => !S.pages.includes(k))];
     const box = el("div", { class: "rows" });
+    // the sidebar's More button (opensky.json → nav.more): those pages open from a pop-up, with Settings and Sleep
+    const more = (S.nav && Array.isArray(S.nav.more)) ? S.nav.more : [];
+    const setMore = (k, v) => {
+      const list = v ? [...more.filter((x) => x !== k), k] : more.filter((x) => x !== k);
+      S.nav = { ...(S.nav && typeof S.nav === "object" ? S.nav : {}), more: list };
+      if (!list.length) delete S.nav.more;
+      if (!Object.keys(S.nav).length) delete S.nav;
+      change(); render();
+    };
     all.forEach((k) => {
-      const on = S.pages.includes(k), i = S.pages.indexOf(k);
+      const on = S.pages.includes(k), i = S.pages.indexOf(k), inMore = more.includes(k);
       box.append(el("div", { class: `pagerow${on ? "" : " off"}` },
         el("span", { class: "row-main" }, el("b", {}, names[k])),
+        on && k !== "home" ? el("button", { type: "button", class: `more-pill${inMore ? " on" : ""}`, "aria-pressed": String(inMore), onclick: () => setMore(k, !inMore) }, "In More") : null,
         on ? el("span", { class: "order" },
           el("button", { type: "button", class: "mini", "aria-label": "Up", disabled: i === 0, onclick: () => { S.pages.splice(i, 1); S.pages.splice(i - 1, 0, k); change(); render(); }, html: ICON.up }),
           el("button", { type: "button", class: "mini", "aria-label": "Down", disabled: i === S.pages.length - 1, onclick: () => { S.pages.splice(i, 1); S.pages.splice(i + 1, 0, k); change(); render(); }, html: ICON.down })) : null,
         toggle(on, (v) => { if (v) S.pages.push(k); else if (S.pages.length > 1) S.pages.splice(S.pages.indexOf(k), 1); change(); render(); }, names[k])));
     });
-    return section("pages", "pages", "Pages", "The buttons down the left side, top to bottom. The first is where the screen goes back to when idle.", box);
+    return section("pages", "pages", "Pages", "The buttons down the left side, top to bottom. The first is where the screen goes back to when idle. In More puts a page in the More button at the bottom, with Settings and Sleep.", box);
   }
 
   function webRow(k, e, sub, onclick, extra) {

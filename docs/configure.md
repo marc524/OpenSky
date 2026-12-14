@@ -73,11 +73,19 @@ These are the buttons on the left, in this order. The first one is where the scr
 | `meals` | the week's meals, a day per box; plan meals with + (needs a meal plan: [Meals](#meals)) |
 | `countdowns` | every countdown large, with its photo; add or remove them right there ([Countdowns](#countdowns)) |
 | `wordgame` | a daily five-letter word puzzle for the whole family (one shared board a day, family stats) |
-| `weather` | the full forecast: now, the next hours, the next 8 days, and up to 6 other cities ([Weather](#weather)) |
+| `weather` | the full forecast: now, the next 24 hours, plan around it, this week, rain radar and up to 6 other cities ([Weather](#weather)) |
 | `timer` | kitchen timers with a chime |
 | `music` | **add-on**: what's playing on the screen's speakers, with play / pause / skip and the volume — see [music.md](music.md) |
 
 You can also add your own **web pages** as pages (next section).
+
+**Fewer buttons: More.** Pages you put in More leave the strip. One **More** button at the bottom opens a pop-up with
+them, plus **Settings** and **Sleep** (which move there too). It closes when you pick something, tap outside it, tap ×,
+or the screen goes back to Home after being idle. While one of its pages is showing, More is lit up.
+Set it in **Settings → Pages** or **phone setup → Pages**: tap **In More** next to a page (Home always stays on the
+strip). The change shows after a restart, like the other Pages settings. Behind the scenes:
+`"nav": { "more": ["timer", "countdowns"] }`; the pages inside follow the order of `pages`, and nothing in More means
+the strip as before, with Sleep and Settings at the bottom. (From [chelming/OpenSky](https://github.com/chelming/OpenSky).)
 
 **Word game:** a new puzzle every day at midnight — by default the same word as the New York Times' daily Wordle
 (fetched by the Pi). If NYT can't be reached, OpenSky's own word for the day is used (the page says so) and NYT is
