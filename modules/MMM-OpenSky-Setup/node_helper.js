@@ -40,6 +40,7 @@ const backup = require(path.join(global.root_path || process.cwd(), "modules", "
 const photos = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "photos.js"));
 const countdowns = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "countdowns.js"));
 const mealie = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "mealie.js"));
+const chores = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "chores.js"));
 const music = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "music.js"));
 
 const DRY = process.env.OPENSKY_DRY_RUN === "1";
@@ -115,6 +116,32 @@ function applySecret(root, dotted, value) {
 }
 
 module.exports = NodeHelper.create({
+  // People renamed on the phone ([[from, to]], sent with Save): their chores, ticks and points move to the new name,
+  // and so do their game boards and stats (wordgame / connections / strands / quartiles .json → players.<name>).
+  // Only a real rename counts: from was a person before and isn't now, to is one now and wasn't before.
+  followRenames(before, after, renames) {
+    if (!Array.isArray(renames) || !renames.length) return;
+    const names = (s) => new Set((Array.isArray(s && s.profiles) ? s.profiles : []).map((p) => String((p && p.name) || "").trim()).filter(Boolean));
+    const was = names(before), now = names(after);
+    const real = renames.slice(0, 20).filter((r) => Array.isArray(r) && r.length === 2 && typeof r[0] === "string" && typeof r[1] === "string")
+      .map(([a, b]) => [a.trim(), b.trim()]).filter(([a, b]) => a && b && a !== b && was.has(a) && !now.has(a) && now.has(b) && !was.has(b));
+    if (!real.length) return;
+    try {
+      chores.change((d) => { real.forEach(([a, b]) => chores.rename(d, a, b)); return d; });
+    } catch (e) { console.error(`[OpenSky] phone setup: couldn't move chores to a new name: ${e.message}`); }
+    for (const key of ["wordgame", "connections", "strands", "quartiles"]) {
+      const file = backup.DATA[key];
+      try {
+        const g = readJson(file, null);
+        if (!g || !g.players || typeof g.players !== "object") continue;
+        let moved = false;
+        for (const [a, b] of real) if (g.players[a] && !g.players[b]) { g.players[b] = g.players[a]; delete g.players[a]; moved = true; }
+        if (moved) writeJson(file, g);
+      } catch (e) { console.error(`[OpenSky] phone setup: couldn't move ${key} boards to a new name: ${e.message}`); }
+    }
+    console.log(`[OpenSky] phone setup: ${real.length === 1 ? "a person was" : `${real.length} people were`} renamed; their chores and game boards moved too`);
+  },
+
   start() {
     this.server = null;
     this.sessions = new Set();
@@ -285,14 +312,16 @@ module.exports = NodeHelper.create({
     }
 
     if (url.pathname === "/api/save" && req.method === "POST") {
-      const { settings, secrets } = await this.body(req);
+      const { settings, secrets, renames } = await this.body(req);
       if (!settings || typeof settings !== "object" || Array.isArray(settings)) return this.send(res, 400, { error: "Nothing to save" });
       if (settings.pages && !Array.isArray(settings.pages)) return this.send(res, 400, { error: "Pages must be a list" });
       const changes = secrets && typeof secrets === "object" ? Object.entries(secrets) : [];
       let cur = null;
       if (changes.length) { try { cur = secretsForChange(); } catch (e) { return this.send(res, e.status, { error: e.message }); } }
+      const before = readJson(SETTINGS, {});
       if (fs.existsSync(SETTINGS)) fs.copyFileSync(SETTINGS, `${SETTINGS}.bak`);
       writeJson(SETTINGS, settings);
+      this.followRenames(before, settings, renames);
       if (cur) {
         for (const [k, v] of changes) {
           if (!SECRET_ROOTS.some((r) => k.startsWith(r)) || !/^[\w .'&()-]+(\.[\w .'&()-]+)*$/.test(k)) continue;

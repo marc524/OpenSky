@@ -9,6 +9,7 @@
   let shown = {};            // saved secrets that are only addresses, shown as plain text
   let secretsSet = new Set(); // dotted paths of secrets already saved on the Pi
   let pending = {};          // secret changes to send: path → value | null (remove)
+  let renames = [];          // people renamed since the last save: [[from, to]] (their chores follow them on the Pi)
   let info = {};             // { presets, timezone, service }
   let dirty = false, saved = false, busy = false;
 
@@ -177,7 +178,7 @@
   async function load() {   // (returns a promise; the backup restore waits on it)
     try {
       const d = await api("GET", "/api/state");
-      S = d.settings; secretsSet = new Set(d.secretsSet || []); shown = d.shown || {}; pending = {}; info = d; dirty = false; saved = false;
+      S = d.settings; secretsSet = new Set(d.secretsSet || []); shown = d.shown || {}; pending = {}; renames = []; info = d; dirty = false; saved = false;
       for (const k of ["family", "locale", "location", "weather", "header", "calendar", "lists", "photos", "pickup", "wordgame", "embeds"]) if (!S[k] || typeof S[k] !== "object") S[k] = {};
       if (!Array.isArray(S.pages)) S.pages = ["home", "calendar", "lists", "timer"];
       if (!Array.isArray(S.profiles)) S.profiles = [];
@@ -213,8 +214,8 @@
     busy = true;
     const btn = document.querySelector(".bar .btn"); if (btn) { btn.textContent = "Saving…"; btn.disabled = true; }
     try {
-      const r = await api("POST", "/api/save", { settings: S, secrets: pending });
-      secretsSet = new Set(r.secretsSet || []); shown = r.shown || {}; pending = {}; dirty = false; saved = true; busy = false;
+      const r = await api("POST", "/api/save", { settings: S, secrets: pending, renames });
+      secretsSet = new Set(r.secretsSet || []); shown = r.shown || {}; pending = {}; renames = []; dirty = false; saved = true; busy = false;
       toast("Saved", "good"); render();
     } catch (e) { busy = false; toast(e.message, "bad"); renderBar(); }
   }
@@ -359,6 +360,7 @@
     sheet(p.name, (b) => b.append(field("Name", text(p.name, (v) => { name = v.trim(); }, { maxlength: "20" })), colorField(color, (c) => { color = c; }), photoField(photo, (v) => { photo = v; }), err),
       [["Remove", "danger", () => {   // their calendars and lists stay; they just aren't linked to this person any more
         S.profiles.splice(i, 1);
+        renames = renames.filter(([, to]) => to !== was);   // (a rename to someone now removed is moot)
         [...S.calendar.sources, ...S.lists.lists].forEach((x) => { setLinks(x, linked(x).filter((n) => n !== was)); if (linked(x).length !== 1) delete x.colorFromProfile; });
         change(); render();
       }], ["Done", "primary", () => {
@@ -366,7 +368,13 @@
         if (bad) { err.textContent = bad; return false; }
         p.name = name; p.color = color;
         if (photo) p.photo = photo; else delete p.photo;
-        if (name !== was) [...S.calendar.sources, ...S.lists.lists].forEach((x) => setLinks(x, linked(x).map((n) => (n === was ? name : n))));
+        if (name !== was) {
+          [...S.calendar.sources, ...S.lists.lists].forEach((x) => setLinks(x, linked(x).map((n) => (n === was ? name : n))));
+          // remember it for Save: Tess → Tessa → T is one rename, Tess → T; back to the old name is none
+          const r = renames.find(([, to]) => to === was);
+          if (r) r[1] = name; else renames.push([was, name]);
+          renames = renames.filter(([from, to]) => from !== to);
+        }
         change(); render();
       }]]);
   }

@@ -11,6 +11,7 @@ process.env.OPENSKY_DRY_RUN = "1";
 process.env.OPENSKY_SETTINGS = path.join(tmp, "opensky.json");
 process.env.OPENSKY_SECRETS = path.join(tmp, "secrets.json");
 process.env.OPENSKY_WELCOME_FILE = path.join(tmp, ".welcomed");
+process.env.OPENSKY_CHORES = path.join(tmp, "chores.json");
 // a stand-in for MagicMirror's node_helper
 const origResolve = Module._resolveFilename;
 Module._resolveFilename = function (req, ...a) { return req === "node_helper" ? path.join(tmp, "nh.js") : origResolve.call(this, req, ...a); };
@@ -221,6 +222,21 @@ function burst(n) {
   ok("30 Mealie: connecting again with nothing typed uses the saved ones; an unpaired phone can't",
     r.status === 200 && r.body.shoppingLists.length === 1 && (await call("POST", "/api/mealie/connect", {}, {})).status === 401, r.body);
   mfake.close();
+
+  // People renamed on the phone: their chores, ticks and points follow (only real renames count)
+  const C = require("../lib/chores.js");
+  const fam = (...n) => ({ family: { name: "The Testers" }, setup: { port: 0 }, profiles: n.map((name) => ({ name })) });
+  fs.writeFileSync(process.env.OPENSKY_SETTINGS, JSON.stringify(fam("Tess", "Toby")));
+  let cd = C.save(C.clean({}), { title: "Make bed", who: ["Tess", "Toby"], repeat: "daily", points: 2 }, ["Tess", "Toby"]);
+  C.write(C.toggle(cd, cd.chores[0].id, "Tess"));
+  const strandsFile = path.join(path.dirname(process.env.OPENSKY_SETTINGS), "strands.json");
+  fs.writeFileSync(strandsFile, JSON.stringify({ players: { Tess: { stats: { solved: 4 } }, Toby: { stats: { solved: 1 } } } }));
+  r = await call("POST", "/api/save", { settings: fam("Tessa", "Toby"), secrets: {}, renames: [["Tess", "Tessa"], ["Toby", "Bob"], ["Nobody", "Tessa"]] }, as);
+  cd = C.read();
+  const strands = JSON.parse(fs.readFileSync(strandsFile, "utf8")).players;
+  ok("31 a renamed person's chores, ticks, points and game stats follow them; renames that didn't happen are ignored",
+    strands.Tessa && strands.Tessa.stats.solved === 4 && !strands.Tess && strands.Toby.stats.solved === 1 &&
+    r.status === 200 && cd.chores[0].who.join() === "Tessa,Toby" && C.points(cd, "Tessa") === 2 && C.points(cd, "Tess") === 0 && !cd.chores[0].who.includes("Bob"), cd.chores[0]);
 
   h.stopServer("test over");
   fs.rmSync(tmp, { recursive: true, force: true });

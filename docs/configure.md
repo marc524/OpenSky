@@ -371,7 +371,8 @@ take points away when they're spent). Points already earned stay when a chore is
 - **The parent PIN** is checked on the Pi and never sent to the screen. Ticking chores off needs no PIN. After 5 wrong
   tries the pad waits 30 seconds. Manage locks again on *Done*, when you leave the page and when the screen goes idle.
   Without a PIN anyone can manage (the page says so).
-- Renaming a person on the phone doesn't move their chores yet: give the chores to the new name in Manage.
+- Renaming a person on the phone (People → the person → Name, then Save) moves their chores, ticks and points to the
+  new name. Removing a person keeps their chores; give them to someone else in Manage.
 
 ## Photos
 ```json
