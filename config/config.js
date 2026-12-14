@@ -147,7 +147,7 @@ if (mealsOn && mealSettings.calendar) {
 // Lists (groceries, to-dos…): on-device by default; Todoist with a token in secrets.json
 const listSettings = s.lists || {};
 const familyLists = (Array.isArray(listSettings.lists) ? listSettings.lists : []).filter((l) => l && l.name)
-  .map((l) => ({ name: String(l.name), color: l.color || null, profiles: linkedProfiles(l.profiles), provider: ["todoist", "homeassistant", "mealie"].includes(l.provider) ? l.provider : "local",
+  .map((l) => ({ name: String(l.name), color: l.color || null, profiles: linkedProfiles(l.profiles), ...(l.home === false ? { home: false } : {}), provider: ["todoist", "homeassistant", "mealie"].includes(l.provider) ? l.provider : "local",
     ...(l.project ? { project: String(l.project) } : {}), ...(l.projectId ? { projectId: String(l.projectId) } : {}),
     ...(l.shoppingList ? { shoppingList: String(l.shoppingList) } : {}), ...(l.shoppingListId ? { shoppingListId: String(l.shoppingListId) } : {}),
     ...(l.entity ? { entity: String(l.entity) } : {}) }));
@@ -205,6 +205,7 @@ const PAGES = {
     position: "fullscreen_above",
     config: {
       listsPage: pages.indexOf("lists") >= 0 ? pages.indexOf("lists") : null,
+      people: profiles,   // the picked person's chores show next to their lists (with the Chores page on)
       countdowns: { items: countdowns.items, keepDays: countdowns.keepDays, page: pages.indexOf("countdowns") >= 0 ? pages.indexOf("countdowns") : null },
       mealsPage: pages.indexOf("meals") >= 0 ? pages.indexOf("meals") : null,
       tonight: mealsOn && mealSettings.home !== false && mealTypes.includes("dinner"),

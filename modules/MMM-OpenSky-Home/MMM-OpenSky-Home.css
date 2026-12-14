@@ -1,4 +1,4 @@
-/* MMM-OpenSky-Home — week (left) + lists and photos (right) */
+/* MMM-OpenSky-Home — week with the lists under it (left) + dinner, countdowns and photos (right) */
 
 .hd-root {
   text-decoration: none;
@@ -14,7 +14,22 @@
   color: #1f2937;
 }
 
-/* Right column: lists card on top, photo card below; without lists the photo fills it */
+/* Left column: the calendar (half-height days) with the lists card under it; without lists the calendar fills it */
+.hd-left {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+  min-height: 0;
+}
+.hd-left > .hd-calendar { flex: 0 0 calc(50% + 36px); }
+.hd-left > .hd-lists { flex: 1 1 0; min-height: 0; }
+.hd-left > .hd-lists[hidden] { display: none; }
+.hd-root.hd-no-lists .hd-left > .hd-calendar { flex: 1 1 auto; }
+/* the picked person's chores (a list column in their color): what each is worth on the right */
+.hd-chore-pts { margin-left: auto; flex: none; padding: 2px 9px; border-radius: 999px; background: #fef9c3; color: #854d0e; font-size: 13px; font-weight: 800; white-space: nowrap; }
+
+/* Right column: dinner, countdowns, and the photo card filling the rest */
 .hd-right {
   display: flex;
   flex-direction: column;
@@ -22,9 +37,8 @@
   min-width: 0;
   min-height: 0;
 }
-.hd-right > .hd-lists { flex: 1 1 0; min-height: 250px; }   /* (room for a list and its Add item; the photo gives way first) */
 .hd-photo {
-  flex: 0 1 43%;
+  flex: 1 1 auto;
   min-height: 180px;
   position: relative;
   overflow: hidden;

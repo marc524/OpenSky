@@ -5,7 +5,8 @@
  * Manage (the parent PIN, secrets.json → chores.pin, set on the phone): add, change and remove chores, and add or take
  * away points. It locks again on Done, when the page is left and when the screen goes idle.
  * The rules and the file are lib/chores.js; the node helper checks the PIN. Every change reaches every screen (CH_STATE),
- * and the number of chores left per person goes to the top bar's circles (OPENSKY_CHORES_COUNTS).
+ * and the number of chores left per person goes to the top bar's circles (OPENSKY_CHORES_COUNTS). Home shows the picked
+ * person's chores next to their lists: it gets the board as OPENSKY_CHORES {board} and ticks with OPENSKY_CHORE_TOGGLE {id, name}.
  * Text from people (chore names, notes) is always set as text, never as HTML.
  */
 Module.register("MMM-OpenSky-Chores", {
@@ -50,6 +51,8 @@ Module.register("MMM-OpenSky-Chores", {
   notificationReceived(n, p) {
     if (n === "OPENSKY_PROFILE_FILTER") { this.filter = Array.isArray(p && p.selected) ? p.selected : []; this.render(); }
     else if (n === "OPENSKY_IDLE_RESET") { this.close(); this.lock(); }
+    else if (n === "OPENSKY_CHORE_TOGGLE" && p && p.id && p.name) this.sendSocketNotification("CH_TOGGLE", { id: p.id, name: p.name });
+    else if (n === "OPENSKY_CHORES_REFRESH") this.ask();
   },
 
   socketNotificationReceived(n, p) {
@@ -58,6 +61,7 @@ Module.register("MMM-OpenSky-Chores", {
       this.render();
       if (this.popup && this.popup.refresh) this.popup.refresh();
       this.sendNotification("OPENSKY_CHORES_COUNTS", Object.fromEntries((p.board || []).map((b) => [b.name, b.open])));
+      this.sendNotification("OPENSKY_CHORES", { board: p.board || [] });
     } else if (n === "CH_ERROR" && p) {
       window.OpenSkyToast && window.OpenSkyToast(p.message, "error");
       this.ask();

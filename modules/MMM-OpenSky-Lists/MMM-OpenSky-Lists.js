@@ -59,8 +59,10 @@ Module.register("MMM-OpenSky-Lists", {
   broadcast() {
     const pend = this.pending;
     const linked = new Map(this.config.lists.map((l) => [l.name, l.profiles || []]));   // a list linked to nobody shows only when nothing is picked
+    const offHome = new Set(this.config.lists.filter((l) => l.home === false).map((l) => l.name));   // "Show on Home" off (phone setup → Lists)
     const lists = this.lists.filter((l) => !this.filter.length || (linked.get(l.id) || []).some((n) => this.filter.includes(n))).map((l) => ({
       ...l,
+      ...(offHome.has(l.id) ? { home: false } : {}),
       items: (l.items || []).filter((it) => !this.committing.has(it.id))
         .map((it) => (pend && pend.listId === l.id && pend.item.id === it.id ? { ...it, done: true } : it))
     }));

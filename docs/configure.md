@@ -288,7 +288,11 @@ In `opensky.json`: `{ "name": "Shared", "type": "caldav", "color": "green" }`. T
 - **Home Assistant** (`"provider": "homeassistant", "entity": "todo.shopping_list"`): any Home Assistant to-do list
   (the built-in Shopping List, Local To-do, Google Tasks or others connected to HA). Put your HA address and a
   long-lived access token (HA → your profile → Security) in `secrets.json → homeassistant.url / .token`.
-- Home shows the first three lists; the **Lists** page shows them all (`columns` fit across, more scroll sideways). Tap **Add item** to add, tap the circle to check off (with Undo), or tap an item to edit or delete it.
+- **Home** shows the lists under the calendar, up to four, each with its item count and a **+** to add. To keep a
+  list off Home, open it on the phone (Lists → the list) and turn off **Show on Home** (`"home": false`). With a person
+  picked in the top bar, Home shows their lists, and their chores for today come first (with the Chores page on): tap
+  one to tick it off. Without any list on Home, the calendar takes the whole left side.
+- The **Lists** page shows them all (`columns` fit across, more scroll sideways). Tap **Add item** to add, tap the circle to check off (with Undo), or tap an item to edit or delete it.
 
 ## Meals
 

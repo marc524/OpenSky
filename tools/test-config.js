@@ -179,5 +179,12 @@ const chm = mod(ch, "MMM-OpenSky-Chores");
 ok("30 Chores page: its module with the people and Monday weeks; the PIN isn't in the config",
   !!chm && chm.config.people.map((p) => p.name).join() === "Tess,Toby" && chm.config.firstDayOfWeek === 1 && !/97531/.test(JSON.stringify(ch)), chm && chm.config);
 
+// Home: which lists show there ("Show on Home" off → home: false), and the people for the picked person's chores
+const hl = build({ pages: ["home", "lists"], profiles: [{ name: "Tess", color: "pink" }], lists: { lists: [{ name: "Groceries" }, { name: "Garage", home: false }, { name: "Tess", home: true }] } });
+const hlLists = mod(hl, "MMM-OpenSky-Lists").config.lists;
+ok("31 Home lists: a list with Show on Home off says so (home: false); the others say nothing; Home gets the people",
+  hlLists.map((l) => `${l.name}:${l.home === false ? "off" : "on"}`).join() === "Groceries:on,Garage:off,Tess:on" && !("home" in hlLists[2])
+  && mod(hl, "MMM-OpenSky-Home").config.people.map((p) => p.name).join() === "Tess", hlLists);
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`SUMMARY pass=${passed} fail=${failed}`);

@@ -1,5 +1,5 @@
 /* MMM-OpenSky-Home
- * The Home page: the week ahead (left), the family's lists and a photo card (right).
+ * The Home page: the week ahead with the family's lists under it (left); dinner, countdowns and a photo card (right).
  *
  * Calendar card: today + the next 6 days as tiles, plus a "Next Week" tile.
  *   - events: any calendar source that broadcasts CALENDAR_EVENTS (MagicMirror's standard)
@@ -11,7 +11,10 @@
  * Lists card: whatever list providers broadcast as OPENSKY_LISTS { source, lists: [{ id, title, color, items, loaded, error }] }
  *   (an item with done: true is shown checked — e.g. while its Undo is offered).
  *   "Add item" → OPENSKY_LIST_ADD {source, listId}; circle → OPENSKY_LIST_CHECK {source, listId, item, el};
- *   text → OPENSKY_LIST_EDIT {source, listId, item}. No lists → the photo card takes the whole right side.
+ *   text → OPENSKY_LIST_EDIT {source, listId, item}. A list with home: false ("Show on Home" off on the phone) stays off Home.
+ *   No lists → the calendar takes the whole left side (full-height days).
+ *   With a person picked in the top bar (OPENSKY_PROFILE_FILTER), their chores come first (from the Chores page module:
+ *   OPENSKY_CHORES {board}); ticking one → OPENSKY_CHORE_TOGGLE {id, name}.
  * Countdowns card (above the lists): the nearest two from opensky.json → countdowns (lib/client/countdowns.js; only those with
  *   home !== false): photo, title, date, days to go; hidden when none is current. Tap one (or "See all") → the Countdowns page.
  *   The list comes from the config at start, then from the node helper (CD_STATE) after any change made on the screen.
@@ -45,6 +48,8 @@ Module.register("MMM-OpenSky-Home", {
     setInterval(() => this.checkSaver(), 5 * 1000);
     this.pools = new Map();      // sender identifier → events
     this.lists = new Map();      // list provider → lists
+    this.picked = null;          // the person picked in the top bar
+    this.choreBoard = [];        // the Chores page's board (OPENSKY_CHORES)
     this.weekOffset = 0;
     this.forecast = {};          // "YYYY-MM-DD" → { high, id }
     this.lastDay = new Date().toDateString();
@@ -90,6 +95,12 @@ Module.register("MMM-OpenSky-Home", {
     } else if (n === "OPENSKY_MEALS" && payload) {
       this.meals = payload;
       this.renderTonight();
+    } else if (n === "OPENSKY_PROFILE_FILTER" && payload) {
+      this.picked = Array.isArray(payload.selected) && payload.selected.length ? payload.selected[0] : null;
+      this.renderLists();
+    } else if (n === "OPENSKY_CHORES" && payload && Array.isArray(payload.board)) {
+      this.choreBoard = payload.board;
+      if (this.picked) this.renderLists();
     } else if (n === "OPENSKY_LISTS" && payload && payload.source) {
       this.lists.set(payload.source, Array.isArray(payload.lists) ? payload.lists : []);
       this.renderLists();
@@ -110,6 +121,23 @@ Module.register("MMM-OpenSky-Home", {
   },
 
   // Cut-off event names get a second line, but only while every pill (and "+N more") still fits
+  // Fewer lines in a day that's too short for them (the days are half as tall with the lists under the calendar).
+  // Sizes can only be measured while Home is showing: resume() draws again.
+  fitDays() {
+    if (!this.root) return;
+    this.root.querySelectorAll(".hd-day:not(.hd-nextweek)").forEach((tile) => {
+      if (!tile._fill || tile.getBoundingClientRect().height === 0) return;
+      const inner = () => tile.getBoundingClientRect().bottom - parseFloat(getComputedStyle(tile).paddingBottom);
+      const over = () => { const last = tile.querySelector(".hd-day-events").lastElementChild; return last && last.getBoundingClientRect().bottom > inner() + 0.5; };
+      while (tile._max > 1 && over()) tile._fill(tile._max - 1);
+    });
+    const nw = this.root.querySelector(".hd-nextweek");
+    if (nw && nw.getBoundingClientRect().height) {   // next week: drop rows from the end that don't fit
+      const bottom = nw.getBoundingClientRect().bottom - parseFloat(getComputedStyle(nw).paddingBottom);
+      [...nw.querySelectorAll(".hd-nw-list > *")].forEach((row) => { if (row.getBoundingClientRect().bottom > bottom + 0.5) row.style.visibility = "hidden"; });
+    }
+  },
+
   fitTitles() {
     if (!this.root || !window.OpenSkyFit) return;
     this.root.querySelectorAll(".hd-day:not(.hd-nextweek)").forEach((tile) => {
@@ -126,6 +154,7 @@ Module.register("MMM-OpenSky-Home", {
     const root = document.createElement("div");
     root.className = "hd-root";
     root.innerHTML = `
+      <div class="hd-left">
       <section class="hd-card hd-calendar">
         <header class="hd-card-head">
           <span class="hd-card-label">${this.icon("calendar")} Calendar</span>
@@ -140,16 +169,17 @@ Module.register("MMM-OpenSky-Home", {
         </header>
         <div class="hd-week"></div>
       </section>
+      <section class="hd-card hd-lists" hidden>
+        <header class="hd-card-head">
+          <span class="hd-card-label">${this.icon("list")} Lists</span>
+          ${Number.isInteger(this.config.listsPage) ? `<button class="hd-see-all">See all ${this.icon("right")}</button>` : ""}
+        </header>
+        <div class="hd-list-columns"></div>
+      </section>
+      </div>
       <div class="hd-right">
         ${this.config.tonight ? `<section class="hd-card hd-tonight" aria-label="Dinner tonight" hidden></section>` : ""}
         <section class="hd-card hd-countdowns" aria-label="Countdowns" hidden></section>
-        <section class="hd-card hd-lists" hidden>
-          <header class="hd-card-head">
-            <span class="hd-card-label">${this.icon("list")} Lists</span>
-            ${Number.isInteger(this.config.listsPage) ? `<button class="hd-see-all">See all ${this.icon("right")}</button>` : ""}
-          </header>
-          <div class="hd-list-columns"></div>
-        </section>
         ${this.photosOn() ? `<section class="hd-photo" aria-label="Family photos">
           <div class="hd-photo-empty">${this.icon("image")}<span class="hd-photo-msg">Photos will appear here</span></div>
         </section>` : ""}
@@ -479,6 +509,7 @@ Module.register("MMM-OpenSky-Home", {
     const nwStart = new Date(first); nwStart.setDate(first.getDate() + 7);
     const nwEnd = new Date(nwStart); nwEnd.setDate(nwStart.getDate() + 7);
     week.appendChild(this.nextWeekTile(nwStart, nwEnd, this.eventsBetween(events, nwStart, nwEnd)));
+    this.fitDays();
     this.fitTitles();
   },
 
@@ -495,14 +526,19 @@ Module.register("MMM-OpenSky-Home", {
       <div class="hd-day-count"><span>${events.length ? `${events.length} event${events.length > 1 ? "s" : ""}` : ""}</span>${this.pickupIcons(day)}</div>
       <div class="hd-day-events"></div>`;
     const list = tile.querySelector(".hd-day-events");
-    const shown = this.eventsThatFit(events, this.config.maxEventsPerDay);
-    shown.forEach((ev) => list.appendChild(this.eventPill(ev, day)));
-    if (events.length > shown.length) {
-      const more = document.createElement("button");
-      more.className = "hd-more";
-      more.textContent = `+${events.length - shown.length} more`;
-      list.appendChild(more);
-    }
+    tile._fill = (max) => {   // up to max lines (the last one "+N more" when they don't all fit)
+      list.innerHTML = "";
+      const shown = this.eventsThatFit(events, max);
+      shown.forEach((ev) => list.appendChild(this.eventPill(ev, day)));
+      if (events.length > shown.length) {
+        const more = document.createElement("button");
+        more.className = "hd-more";
+        more.textContent = `+${events.length - shown.length} more`;
+        list.appendChild(more);
+      }
+      tile._max = max;
+    };
+    tile._fill(this.config.maxEventsPerDay);
     tile.onclick = (e) => { if (!e.target.closest(".hd-event")) this.sendNotification("CALENDAR_DAY_CLICKED", { date: day.getTime(), events }); };
     return tile;
   },
@@ -570,14 +606,18 @@ Module.register("MMM-OpenSky-Home", {
   /* ======================= lists ======================= */
   renderLists() {
     if (!this.root) return;
-    const all = [...this.lists.entries()].flatMap(([source, lists]) => lists.map((l) => ({ ...l, source })));
+    const all = [...this.lists.entries()].flatMap(([source, lists]) => lists.filter((l) => l.home !== false).map((l) => ({ ...l, source })));
+    const chores = this.picked ? this.choreBoard.find((b) => b.name === this.picked) : null;
     const card = this.root.querySelector(".hd-lists");
-    card.hidden = !all.length;
-    this.root.classList.toggle("hd-no-lists", !all.length);
+    const count = Math.min(4, all.length + (chores ? 1 : 0));
+    const before = card.hidden;
+    card.hidden = !count;
+    this.root.classList.toggle("hd-no-lists", !count);
     const cols = card.querySelector(".hd-list-columns");
-    cols.style.setProperty("--list-count", Math.min(3, Math.max(1, all.length)));
+    cols.style.setProperty("--list-count", Math.max(1, count));
     cols.innerHTML = "";
-    all.slice(0, 3).forEach((list, idx) => {
+    if (chores) cols.appendChild(this.choresColumn(chores));
+    all.slice(0, 4 - (chores ? 1 : 0)).forEach((list, idx) => {
       const send = (n, extra) => this.sendNotification(n, { source: list.source, listId: list.id, ...extra });
       cols.appendChild(window.OpenSkyListColumn.render(list, {
         add: () => send("OPENSKY_LIST_ADD"),
@@ -585,6 +625,31 @@ Module.register("MMM-OpenSky-Home", {
         edit: (item) => send("OPENSKY_LIST_EDIT", { item })
       }, { alt: idx % 2 === 1, compact: true }));
     });
+    if (before !== card.hidden) this.renderCalendar();   // the days got taller or shorter: fit their events again
+  },
+
+  // The picked person's chores still to do today, as a list column in their color; tap to tick one off
+  choresColumn(b) {
+    const P = (this.config.people || []).find((p) => p.name === b.name) || {};
+    const open = b.items.filter((i) => !i.done);
+    const col = window.OpenSkyListColumn.render({ id: "chores", title: `${b.name}'s chores`, color: P.color || null, items: open.map((i) => ({ id: i.id, text: i.title })) }, {
+      add: () => {},
+      check: (item) => this.sendNotification("OPENSKY_CHORE_TOGGLE", { id: item.id, name: b.name }),
+      edit: (item) => this.sendNotification("OPENSKY_CHORE_TOGGLE", { id: item.id, name: b.name })
+    }, { compact: true });
+    col.classList.add("hd-chores-col");
+    const add = col.querySelector(".lc-add-item");
+    if (add) add.remove();   // (adding chores needs the parent PIN: the Chores page)
+    // each chore says what it's worth; late ones and this week's say so
+    col.querySelectorAll(".lc-item").forEach((row, i) => {
+      const it = open[i], note = it.late ? "Late" : it.repeat === "weekly" ? "This week" : "";
+      const pts = document.createElement("span");
+      pts.className = "hd-chore-pts";
+      pts.textContent = `${note ? note + " · " : ""}+${it.points}`;
+      row.appendChild(pts);
+    });
+    if (!b.items.length) { const e = col.querySelector(".lc-empty"); if (e) e.lastChild.textContent = "No chores today"; }
+    return col;
   },
 
   /* ======================= curbside pickup ======================= */
