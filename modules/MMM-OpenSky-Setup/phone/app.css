@@ -207,3 +207,7 @@ ol.steps li { margin: 4px 0; }
 .photo-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .photo-prev { width: 56px; height: 56px; border-radius: 50%; background: #ddd center/cover no-repeat; flex: none; }
 .photo-row [hidden] { display: none; }
+/* Extras → Sports teams: one box per team (league, code, priority, Remove) */
+.sport-team { padding: 10px 12px; margin: 6px 0 10px; border-radius: 14px; background: rgba(0, 0, 0, .035); }
+.sport-team .field { margin-bottom: 6px; }
+.sport-remove { align-self: end; margin-bottom: 8px; }

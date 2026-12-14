@@ -1057,7 +1057,8 @@
 
   function extrasCard() {
     const pk = S.pickup, hd = S.header, wg = S.wordgame, w = S.weather;
-    if (!hd.sports || typeof hd.sports !== "object") hd.sports = { league: "nfl", team: "" };
+    // sports teams: a list (an old single { league, team } becomes a list of one; an empty team code shows nothing)
+    if (!Array.isArray(hd.sports)) hd.sports = hd.sports && typeof hd.sports === "object" && hd.sports.team ? [{ ...hd.sports }] : [];
     const days = [["", "No pickup icons"], ["monday", "Monday"], ["tuesday", "Tuesday"], ["wednesday", "Wednesday"], ["thursday", "Thursday"], ["friday", "Friday"]];
     const weatherKey = el("div");
     const drawWeather = (p) => weatherKey.replaceChildren(...(p === "openweathermap" ? [field("OpenWeatherMap API key", secretInput("weather.openweathermap.apiKey", "Paste the key"))] : []));
@@ -1070,14 +1071,30 @@
         placeholder: isSet("calendar.sources.Pickup") ? "Saved ✓ — paste a new link to replace it" : "https://… (your city or ReCollect)",
         oninput: (e) => { const v = e.target.value.trim(); pending["calendar.sources.Pickup"] = v; pk.url = v ? "secret" : (isSet("calendar.sources.Pickup") ? "secret" : ""); if (!pk.url) delete pk.url; change(); } }),
         "Many cities publish trash & recycling days as a calendar. Its events become the icons. Kept private (it can contain your address)."),
-      el("div", { class: "two" },
-        field("Sports league", select([["nfl", "NFL"], ["college-football", "College football"], ["nba", "NBA"], ["wnba", "WNBA"], ["mens-college-basketball", "College basketball"], ["mlb", "MLB"], ["nhl", "NHL"], ["mls", "MLS"], ["nwsl", "NWSL"], ["epl", "Premier League"]], hd.sports.league || "nfl", (v) => { hd.sports.league = v; change(); })),
-        field("Team code", text(hd.sports.team, (v) => { hd.sports.team = v.trim().toUpperCase(); change(); }, { placeholder: "e.g. NE", maxlength: "5", autocapitalize: "characters" }), "Game-day pill. Empty = off.")),
+      sportsField(hd),
       field("Word game", seg([["nyt", "NYT's daily word"], ["opensky", "OpenSky's words"]], wg.source === "opensky" ? "opensky" : "nyt", (v) => { wg.source = v; change(); })),
       ...musicFields(),
       field("Weather from", seg([["open-meteo", "Open-Meteo (free)"], ["openweathermap", "OpenWeatherMap"]], w.provider || "open-meteo", (v) => { w.provider = v; change(); drawWeather(v); })),
       weatherKey,
       field("Forecast on Home", seg([["high", "High"], ["both", "High and low"]], w.showLow ? "both" : "high", (v) => { w.showLow = v === "both"; change(); })));
+  }
+
+  // Game-day pills in the top bar: any number of teams (any leagues), each with a priority (1 = shown first); on a day
+  // when more of them play than fit (opensky.json → header.sportsMax, default 2), the best priorities show
+  const LEAGUE_NAMES = [["nfl", "NFL"], ["college-football", "College football"], ["nba", "NBA"], ["wnba", "WNBA"], ["mens-college-basketball", "College basketball"], ["mlb", "MLB"], ["nhl", "NHL"], ["mls", "MLS"], ["nwsl", "NWSL"], ["epl", "Premier League"]];
+  function sportsField(hd) {
+    const teams = hd.sports, max = Number.isInteger(hd.sportsMax) ? hd.sportsMax : 2;
+    const box = el("div", { class: "field" }, el("span", { class: "label" }, "Sports teams"));
+    teams.forEach((t, i) => box.append(el("div", { class: "sport-team" },
+      el("div", { class: "two" },
+        field("League", select(LEAGUE_NAMES, t.league || "nfl", (v) => { t.league = v; change(); })),
+        field("Team code", text(t.team || "", (v) => { t.team = v.trim().toUpperCase(); change(); }, { placeholder: "e.g. CHC", maxlength: "5", autocapitalize: "characters" }))),
+      el("div", { class: "two" },
+        field("Priority", select([1, 2, 3, 4, 5, 6].map((n) => [String(n), n === 1 ? "1 (first)" : String(n)]), String(Number.isFinite(Number(t.priority)) && t.priority !== "" ? t.priority : i + 1), (v) => { t.priority = Number(v); change(); })),
+        el("button", { type: "button", class: "btn small sport-remove", onclick: () => { teams.splice(i, 1); change(); render(); } }, "Remove")))));
+    box.append(el("button", { type: "button", class: "btn block", onclick: () => { teams.push({ league: teams.length ? teams[teams.length - 1].league : "nfl", team: "", priority: teams.length + 1 }); change(); render(); } }, icon("plus"), " Add a team"),
+      el("span", { class: "hint" }, `On game day a pill in the top bar shows the game, then the live score. Up to ${max} at a time; with more games that day, priority 1 comes first. The team code is the one on scoreboards (CHC, CHW, CHI…).`));
+    return box;
   }
 
   // Music page: this screen as a speaker (the add-on: name, AirPlay / Spotify) and other speakers to control

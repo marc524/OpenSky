@@ -384,7 +384,14 @@ const fixed = [
         custom: Array.isArray(header.occasions) ? header.occasions : [],
         birthdays: header.birthdaysFromCalendar !== false
       },
-      sports: header.sports && header.sports.team ? { league: header.sports.league || "nfl", team: header.sports.team } : null
+      // game-day pills: header.sports is one team { league, team } or a list of them, each with a priority (1 = first);
+      // sportsMax (default 2) is how many show at once when more of them play the same day
+      sports: (Array.isArray(header.sports) ? header.sports : [header.sports])
+        .filter((t) => t && typeof t === "object" && /^[A-Za-z0-9]{2,5}$/.test(String(t.team || "").trim()))
+        .map((t, i) => ({ league: t.league || "nfl", team: String(t.team).trim().toUpperCase(), priority: Number.isFinite(Number(t.priority)) && t.priority !== "" && t.priority !== null ? Number(t.priority) : 100 + i }))
+        .map((t, i) => ({ ...t, i })).sort((a, b) => a.priority - b.priority || a.i - b.i).map(({ i, ...t }) => t)
+        .slice(0, 12),
+      sportsMax: Number.isInteger(header.sportsMax) && header.sportsMax >= 1 && header.sportsMax <= 4 ? header.sportsMax : 2
     }
   },
   {

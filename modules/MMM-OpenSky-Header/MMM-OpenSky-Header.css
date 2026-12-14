@@ -97,7 +97,7 @@
   background:#eef2f8; color:#002a5c;
   font-size:20px; font-weight:800; white-space:nowrap;
 }
-.hb-game + .hb-countdown{ margin-left:0; }
+.hb-game + .hb-countdown, .hb-game + .hb-game{ margin-left:0; }   /* (a second game sits right next to the first) */
 .hb-game-logo{ width:30px; height:30px; object-fit:contain; display:block; }
 .hb-game-vs{ font-size:15px; font-weight:800; color:#6b7280; }
 .hb-game-team{ color:#1f2937; }

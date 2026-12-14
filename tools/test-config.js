@@ -207,5 +207,15 @@ ok("34 Verse of the day: on → Home gets the version (ESV, an odd one → NIV);
   JSON.stringify(vh({ home: true, version: "esv" })) === '{"version":"ESV"}' && JSON.stringify(vh({ home: true, version: "<x>" })) === '{"version":"NIV"}'
   && vh({ home: false, version: "ESV" }) === null && vh(undefined) === null, [vh({ home: true, version: "esv" })]);
 
+// Sports: one team (the old way) still works; a list is sorted by priority (no priority → after, in their order);
+// empty or odd team codes are dropped; sportsMax 2 unless 1–4 is set
+const sp = (sports, max) => mod(build({ pages: ["home"], header: { sports, ...(max !== undefined ? { sportsMax: max } : {}) } }), "MMM-OpenSky-Header").config;
+const spList = sp([{ league: "nfl", team: "chi" }, { league: "mlb", team: "CHW", priority: 2 }, { league: "mlb", team: "CHC", priority: 1 }, { league: "nba", team: "" }, { league: "nhl", team: "<x>" }]);
+ok("35 sports: a list sorted by priority (CHC, CHW, then the Bears without one), empty and odd codes dropped, 2 at a time; one team still works; none → []",
+  spList.sports.map((t) => `${t.league}:${t.team}`).join() === "mlb:CHC,mlb:CHW,nfl:CHI" && spList.sportsMax === 2
+  && JSON.stringify(sp({ league: "nfl", team: "NE" }).sports) === '[{"league":"nfl","team":"NE","priority":100}]'
+  && JSON.stringify(sp({ league: "nfl", team: "" }).sports) === "[]" && sp(undefined).sports.length === 0
+  && sp([{ team: "GB" }], 3).sportsMax === 3 && sp([{ team: "GB" }], 9).sportsMax === 2 && sp([{ team: "GB" }]).sports[0].league === "nfl", spList);
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`SUMMARY pass=${passed} fail=${failed}`);

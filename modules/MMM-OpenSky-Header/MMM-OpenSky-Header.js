@@ -3,7 +3,9 @@
  * - Weather is fetched by the node helper (Open-Meteo by default, no key; OpenWeatherMap with a key from
  *   secrets.json) and shared with other modules as OPENSKY_WEATHER { current, daily, units }.
  * - Countdown: the next holiday (built-in "US" set or none) or your own dates, plus birthdays found in the calendar.
- * - Sports pill: today's game for one team from ESPN's public scoreboard (unofficial, can change). Off by default.
+ * - Sports pills: today's games for the family's teams from ESPN's public scoreboard (unofficial, can change). Off by
+ *   default. Several teams (any leagues) each with a priority (1 = first); on a day with more games than sportsMax
+ *   (default 2), the ones with the best priority show. A game between two of the teams shows once.
  */
 Module.register("MMM-OpenSky-Header", {
   defaults: {
@@ -12,7 +14,8 @@ Module.register("MMM-OpenSky-Header", {
     weather: { provider: "open-meteo", latitude: null, longitude: null, units: "imperial", refreshMinutes: 15 },
     countdown: { holidays: "US", custom: [], birthdays: true },  // custom: [{ name, month (1-12), day, icon? }]
     profiles: [],                                                  // [{ name, color, photo? }] — circles that filter calendars and lists
-    sports: null                                                 // e.g. { league: "nfl", team: "NE" }
+    sports: [],                                                  // [{ league: "nfl", team: "NE", priority: 1 }] (one { league, team } still works)
+    sportsMax: 2                                                 // at most this many game pills at a time
   },
 
   getStyles() { return ["MMM-OpenSky-Header.css"]; },
@@ -24,8 +27,13 @@ Module.register("MMM-OpenSky-Header", {
     this.choresOpen = {};   // name → chores still to do today (OPENSKY_CHORES_COUNTS from the Chores page): the small badge
     this.temp = null;
     this.wxId = null;
-    this.game = null;
-    if (this.config.sports && this.config.sports.team) this.pollGame();
+    // the teams, best priority first (a lower number comes first; equal ones keep their order)
+    this.teams = (Array.isArray(this.config.sports) ? this.config.sports : [this.config.sports])
+      .filter((t) => t && t.team).map((t, i) => ({ league: t.league || "nfl", team: String(t.team).toUpperCase(), priority: Number.isFinite(Number(t.priority)) ? Number(t.priority) : 100 + i, order: i }))
+      .sort((a, b) => a.priority - b.priority || a.order - b.order);
+    this.games = [];        // per team (same order): its game today, or null
+    this._gameTimers = [];
+    this.teams.forEach((_, i) => this.pollGame(i));
 
     // clock
     this._timeTimer = setInterval(() => {
@@ -64,9 +72,8 @@ Module.register("MMM-OpenSky-Header", {
     wx.innerHTML = this._formatWeather();
     row.appendChild(wx);
 
-    // Sports game-day pill (only on the day of a game, gone at midnight)
-    const g = this.gameToday();
-    if (g) row.appendChild(this._gamePill(g));
+    // Sports game-day pills (only on the day of a game, gone at midnight)
+    this.shownGames().forEach((g) => row.appendChild(this._gamePill(g)));
 
     // Top-right: quiet countdown to the next big holiday or family birthday
     const next = this._nextOccasion(this.now || new Date());
@@ -356,25 +363,25 @@ Module.register("MMM-OpenSky-Header", {
     clearInterval(this._timeTimer);
     clearInterval(this._wxTimer);
     clearTimeout(this._wxRetry);
-    clearTimeout(this._gameTimer);
+    (this._gameTimers || []).forEach((t) => clearTimeout(t));
   },
 
   /* ---------- Sports game-day pill ----------
-   * ESPN's public scoreboard (no key, unofficial): today's game for config.sports.team in config.sports.league.
+   * ESPN's public scoreboard (no key, unofficial): today's game for each team in config.sports (this.teams).
    * Shown only on game day: before kickoff "@ Bills · 1 PM · CBS", live "● 14 – 17" (score only — ESPN's free feed
    * updates the clock in jumps), afterwards "Final" + W/L. Polling: live every 60 s, before the start every 15 min
    * (every minute from 5 min before), otherwise hourly. */
   _localYMD(d) { return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`; },
 
   // Ask the node helper (ESPN refuses requests from the page itself); the answer arrives as GAME_RESULT
-  pollGame() {
-    clearTimeout(this._gameTimer);
+  pollGame(i) {
+    clearTimeout(this._gameTimers[i]);
     // A live (or just-finished) late game belongs to the day it started, even after midnight
-    const g = this.game, recent = g && (g.state === "in" || (g.state === "post" && Date.now() - g.start < 6 * 3600e3));
+    const g = this.games[i], recent = g && (g.state === "in" || (g.state === "post" && Date.now() - g.start < 6 * 3600e3));
     const ymd = this._localYMD(recent ? new Date(g.start) : new Date());
-    this.sendSocketNotification("GAME_FETCH", { league: this.config.sports.league || "nfl", team: String(this.config.sports.team).toUpperCase(), ymd });
+    this.sendSocketNotification("GAME_FETCH", { key: i, league: this.teams[i].league, team: this.teams[i].team, ymd });
     // Safety net: if no answer comes back, try again in 5 minutes
-    this._gameTimer = setTimeout(() => this.pollGame(), 5 * 60 * 1000);
+    this._gameTimers[i] = setTimeout(() => this.pollGame(i), 5 * 60 * 1000);
   },
 
   socketNotificationReceived(n, p) {
@@ -393,27 +400,29 @@ Module.register("MMM-OpenSky-Header", {
       return;
     }
     if (n !== "GAME_RESULT") return;
-    clearTimeout(this._gameTimer);
-    const team = String(this.config.sports.team).toUpperCase();
+    const i = p && Number.isInteger(p.key) && this.teams[p.key] ? p.key : null;
+    if (i === null) return;
+    clearTimeout(this._gameTimers[i]);
+    const team = this.teams[i].team;
     let next = 60 * 60 * 1000;
-    if (p && p.ok) {
-      const prev = JSON.stringify(this.game);
-      this.game = p.event ? this._parseGame(p.event, team) : null;
-      if (this.game) {
-        const untilKick = this.game.start - Date.now();
-        if (this.game.state === "in") next = 60 * 1000;    // score only → once a minute is plenty
-        else if (this.game.state === "pre") next = untilKick > 5 * 60 * 1000 ? Math.min(15 * 60 * 1000, untilKick - 4 * 60 * 1000) : 60 * 1000;
-        else if (this.game.state === "off") next = 60 * 60 * 1000;     // postponed / canceled
+    if (p.ok) {
+      const prev = JSON.stringify(this.games[i]);
+      const game = this.games[i] = p.event ? this._parseGame(p.event, team) : null;
+      if (game) {
+        const untilKick = game.start - Date.now();
+        if (game.state === "in") next = 60 * 1000;    // score only → once a minute is plenty
+        else if (game.state === "pre") next = untilKick > 5 * 60 * 1000 ? Math.min(15 * 60 * 1000, untilKick - 4 * 60 * 1000) : 60 * 1000;
+        else if (game.state === "off") next = 60 * 60 * 1000;     // postponed / canceled
         else next = 30 * 60 * 1000;                     // final: occasional score corrections
       }
-      if (JSON.stringify(this.game) !== prev) this.updateDom(0);
+      if (JSON.stringify(game) !== prev) this.updateDom(0);
     } else {
-      Log.warn(`${this.name}: game score fetch failed: ${p && p.error}`);
-      next = this.game && this.game.state === "in" ? 60 * 1000 : 15 * 60 * 1000;
+      Log.warn(`${this.name}: game score fetch failed (${team}): ${p.error}`);
+      next = this.games[i] && this.games[i].state === "in" ? 60 * 1000 : 15 * 60 * 1000;
     }
     // Always re-check just after midnight (a new day may be a game day; yesterday's final goes away)
     const now = new Date(), midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 1);
-    this._gameTimer = setTimeout(() => this.pollGame(), Math.max(15 * 1000, Math.min(next, midnight - now)));
+    this._gameTimers[i] = setTimeout(() => this.pollGame(i), Math.max(15 * 1000, Math.min(next, midnight - now)));
   },
 
   _parseGame(ev, team) {
@@ -431,7 +440,7 @@ Module.register("MMM-OpenSky-Header", {
     const name = String(st.type?.name || "");
     const off = /POSTPONED|CANCELED|CANCELLED|SUSPENDED|FORFEIT/.test(name);
     return {
-      start, state: off ? "off" : (st.type?.state || "pre"), detail: off ? (st.type?.description || "Postponed") : this._fmtDetail(st.type?.shortDetail || ""),
+      id: String(ev.id || ""), start, state: off ? "off" : (st.type?.state || "pre"), detail: off ? (st.type?.description || "Postponed") : this._fmtDetail(st.type?.shortDetail || ""),
       us, them, home: us.home, network: (c.broadcasts || []).flatMap((b) => b.names || [b.media?.shortName]).filter(Boolean)[0] || "",
       possession: c.situation?.possession || null, redZone: !!c.situation?.isRedZone
     };
@@ -448,9 +457,16 @@ Module.register("MMM-OpenSky-Header", {
     return d;
   },
 
+  // The pills to show: today's games, best priority first, at most sportsMax; a game between two of the family's
+  // teams once (as the team with the better priority)
+  shownGames() {
+    const seen = new Set(), max = Math.max(1, Math.min(4, Number(this.config.sportsMax) || 2));
+    return this.teams.map((_, i) => this.gameToday(i)).filter((g) => g && !(g.id && seen.has(g.id)) && (seen.add(g.id), true)).slice(0, max);
+  },
+
   // Today's game; also a live game that runs past midnight, and a late game that ended < 3 h ago (then gone)
-  gameToday() {
-    const g = this.game;
+  gameToday(i) {
+    const g = this.games[i];
     if (!g) return null;
     const now = this.now || new Date();
     if (this._localYMD(new Date(g.start)) === this._localYMD(now)) return g;

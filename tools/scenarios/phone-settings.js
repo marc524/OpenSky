@@ -247,7 +247,8 @@ module.exports = async (page, h, app) => {
   await pick("#extras", "Trash day", "thursday");
   await pick("#extras", "City pickup schedule", "");
   await type("#extras input[inputmode=url]", "https://recollect.example/ics/abc123");
-  await pick("#extras", "Sports league", "nba");
+  await tap("#extras", "button", "Add a team");
+  await pick("#extras", "League", "nba");
   await type("#extras input[maxlength='5']", "bos");
   await tap("#extras", ".seg button", "OpenSky's words");
   await tap("#extras", ".seg button", "OpenWeatherMap");
@@ -257,7 +258,7 @@ module.exports = async (page, h, app) => {
   S = settings(); sec = secrets();
   ok("extras: accent teal, Thursday trash, no city schedule, pickup link (secret), NBA/BOS, OpenSky's words, OpenWeatherMap + key (secret), highs and lows",
     S.look?.accent === "teal" && S.pickup.trashDay === "thursday" && S.pickup.preset === "" && S.pickup.url === "secret" && sec.calendar.sources?.Pickup === "https://recollect.example/ics/abc123" &&
-    S.header.sports.league === "nba" && S.header.sports.team === "BOS" && S.wordgame.source === "opensky" && S.weather.provider === "openweathermap" && sec.weather?.openweathermap?.apiKey === "owm-key-123456" && S.weather.showLow === true,
+    S.header.sports.length === 1 && S.header.sports[0].league === "nba" && S.header.sports[0].team === "BOS" && S.header.sports[0].priority === 1 && S.wordgame.source === "opensky" && S.weather.provider === "openweathermap" && sec.weather?.openweathermap?.apiKey === "owm-key-123456" && S.weather.showLow === true,
     { look: S.look, pickup: S.pickup, sports: S.header.sports, wordgame: S.wordgame, weather: S.weather });
 
   // ---- accent: any color as a code (typed, any case) or from the phone's color picker; then back to teal ----

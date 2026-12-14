@@ -179,16 +179,26 @@ Top: **Now** and the **next 24 hours** as a graph. Across the middle: **Plan aro
   "holidays": "US",
   "occasions": [ { "name": "Anniversary", "month": 6, "day": 14 } ],
   "birthdaysFromCalendar": true,
-  "sports": { "league": "nfl", "team": "NE" }
+  "sports": [
+    { "league": "nfl", "team": "CHI", "priority": 1 },
+    { "league": "mlb", "team": "CHC", "priority": 2 },
+    { "league": "mlb", "team": "CHW", "priority": 3 }
+  ],
+  "sportsMax": 2
 }
 ```
 - The top-right pill counts down to the next holiday, occasion or birthday.
   - Holidays follow `calendar.holidays` (your country); `header.holidays: "none"` leaves them out of the pill.
   - `occasions`: your own yearly dates. `month` runs 1–12.
   - `birthdaysFromCalendar`: calendar events with "Birthday" or "Bday" in the title count as birthdays.
-- `sports`: on game day, a pill shows your team's game, time and channel, then the live score.
+- `sports`: on game day, a pill shows each team's game, time and channel, then the live score. One team
+  (`{ "league": "nfl", "team": "NE" }`) or a list of teams from any leagues.
   - Leagues: `nfl`, `college-football`, `nba`, `wnba`, `mens-college-basketball`, `mlb`, `nhl`, `mls`, `nwsl`, `epl`.
-  - `team` is the short code shown on scoreboards (`NE`, `BOS`, `LAL`…). Leave it `""` for no sports pill.
+  - `team` is the short code shown on scoreboards (`CHI`, `CHC`, `CHW`, `BOS`…). An empty `team` shows nothing.
+  - `priority`: 1 comes first. On a day when more of your teams play than fit, the best priorities show; teams
+    without a priority come after, in their order. A game between two of your teams shows once.
+  - `sportsMax`: how many game pills show at once (1–4, default 2).
+  - Phone setup → Extras → **Sports teams** edits the same list (league, code, priority; *Add a team*, *Remove*).
 
 ## People (who a calendar or list belongs to)
 Add the people in your family and say whom each calendar and list is for. Each person shows in the top bar as a circle
