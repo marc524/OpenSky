@@ -47,6 +47,7 @@ const PAGE_INFO = {
   lists: { label: "Lists" },
   countdowns: { label: "Countdowns", icon: "countdowns" },
   chores: { label: "Chores", icon: "chores" },
+  reminders: { label: "Reminders", icon: "bell" },
   meals: { label: "Meals", icon: "food" },
   smarthome: { label: "Smart Home" },
   wordgame: { label: "Games", icon: "wordgame" },   // key kept for existing settings: Word Game, Connections, Strands, Quartiles
@@ -206,7 +207,7 @@ const PAGES = {
     position: "fullscreen_above",
     config: {
       listsPage: pages.indexOf("lists") >= 0 ? pages.indexOf("lists") : null,
-      people: profiles,   // the picked person's chores show next to their lists (with the Chores page on)
+      people: profiles,   // the picked person's chores show next to their lists (with the Chores page on), and the reminders' colors
       countdowns: { items: countdowns.items, keepDays: countdowns.keepDays, page: pages.indexOf("countdowns") >= 0 ? pages.indexOf("countdowns") : null },
       mealsPage: pages.indexOf("meals") >= 0 ? pages.indexOf("meals") : null,
       tonight: mealsOn && mealSettings.home !== false && mealTypes.includes("dinner"),
@@ -265,6 +266,14 @@ const PAGES = {
   // chores.json (lib/chores.js), changed on the screen behind the parent PIN (secrets.json → chores.pin)
   chores: () => [{
     module: "MMM-OpenSky-Chores",
+    position: "fullscreen_above",
+    config: { people: profiles, firstDayOfWeek: locale.firstDayOfWeek === 1 ? 1 : 0 }
+  }],
+  // a card per person with today's and tomorrow's reminders (school: "Bring your trumpet" on Mondays); the reminders are
+  // in reminders.json (lib/reminders.js), changed on the screen behind the parent PIN (the Chores one: secrets.json → chores.pin).
+  // Home shows today's as the first column of its Lists card.
+  reminders: () => [{
+    module: "MMM-OpenSky-Reminders",
     position: "fullscreen_above",
     config: { people: profiles, firstDayOfWeek: locale.firstDayOfWeek === 1 ? 1 : 0 }
   }],

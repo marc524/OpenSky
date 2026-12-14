@@ -12,6 +12,7 @@ process.env.OPENSKY_SETTINGS = path.join(tmp, "opensky.json");
 process.env.OPENSKY_SECRETS = path.join(tmp, "secrets.json");
 process.env.OPENSKY_WELCOME_FILE = path.join(tmp, ".welcomed");
 process.env.OPENSKY_CHORES = path.join(tmp, "chores.json");
+process.env.OPENSKY_REMINDERS = path.join(tmp, "reminders.json");
 // a stand-in for MagicMirror's node_helper
 const origResolve = Module._resolveFilename;
 Module._resolveFilename = function (req, ...a) { return req === "node_helper" ? path.join(tmp, "nh.js") : origResolve.call(this, req, ...a); };
@@ -229,6 +230,8 @@ function burst(n) {
   fs.writeFileSync(process.env.OPENSKY_SETTINGS, JSON.stringify(fam("Tess", "Toby")));
   let cd = C.save(C.clean({}), { title: "Make bed", who: ["Tess", "Toby"], repeat: "daily", points: 2 }, ["Tess", "Toby"]);
   C.write(C.toggle(cd, cd.chores[0].id, "Tess"));
+  const RM = require("../lib/reminders.js");
+  RM.write(RM.save(RM.clean({}), { title: "Bring your trumpet", who: ["Tess"], repeat: "days", days: [1, 3] }, ["Tess", "Toby"]));
   const strandsFile = path.join(path.dirname(process.env.OPENSKY_SETTINGS), "strands.json");
   fs.writeFileSync(strandsFile, JSON.stringify({ players: { Tess: { stats: { solved: 4 } }, Toby: { stats: { solved: 1 } } } }));
   r = await call("POST", "/api/save", { settings: fam("Tessa", "Toby"), secrets: {}, renames: [["Tess", "Tessa"], ["Toby", "Bob"], ["Nobody", "Tessa"]] }, as);
@@ -237,6 +240,7 @@ function burst(n) {
   ok("31 a renamed person's chores, ticks, points and game stats follow them; renames that didn't happen are ignored",
     strands.Tessa && strands.Tessa.stats.solved === 4 && !strands.Tess && strands.Toby.stats.solved === 1 &&
     r.status === 200 && cd.chores[0].who.join() === "Tessa,Toby" && C.points(cd, "Tessa") === 2 && C.points(cd, "Tess") === 0 && !cd.chores[0].who.includes("Bob"), cd.chores[0]);
+  ok("33 a renamed person's reminders follow them too", RM.read().reminders[0].who.join() === "Tessa", RM.read().reminders);
 
   h.stopServer("test over");
   fs.rmSync(tmp, { recursive: true, force: true });

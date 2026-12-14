@@ -73,6 +73,7 @@ These are the buttons on the left, in this order. The first one is where the scr
 | `meals` | the week's meals, a day per box; plan meals with + (needs a meal plan: [Meals](#meals)) |
 | `countdowns` | every countdown large, with its photo; add or remove them right there ([Countdowns](#countdowns)) |
 | `chores` | a card per person with today's chores, streaks and points (see [Chores](#chores)) |
+| `reminders` | a card per person with today's and tomorrow's reminders; today's also show on Home (see [Reminders](#reminders)) |
 | `wordgame` | the **Games** page: the daily five-letter word puzzle, NYT's **Connections** and **Strands**, and **Quartiles**, each person with their own boards and stats (see [Games](#games)) |
 | `weather` | the full forecast: now, the next 24 hours, plan around it, this week, rain radar and up to 6 other cities ([Weather](#weather)) |
 | `surveillance` | the cameras of a Synology NAS (Surveillance Station), live; tap one to see it large (see [cameras.md](cameras.md)) |
@@ -310,6 +311,7 @@ In `opensky.json`: `{ "name": "Shared", "type": "caldav", "color": "green" }`. T
   - **Show on Home**: the everyday Home, with nobody picked (`"home": false` keeps it off).
   - **Show on their Home**: Home while a person the list is for is picked in the top bar (`"personHome": false` keeps
     it off). Their chores for today come first there (with the Chores page on): tap one to tick it off.
+  - Today's [reminders](#reminders) are the first column, far left (with the Reminders page on).
 
   So a list just for Jackson can stay off the everyday Home and still show when Jackson is picked. Without any list on
   Home, the calendar takes the whole left side.
@@ -394,6 +396,24 @@ take points away when they're spent). Points already earned stay when a chore is
   Without a PIN anyone can manage (the page says so).
 - Renaming a person on the phone (People → the person → Name, then Save) moves their chores, ticks and points to the
   new name. Removing a person keeps their chores; give them to someone else in Manage.
+
+## Reminders
+What each person has to remember on which days, mostly for school: *Bring your trumpet* on Mondays and Wednesdays,
+*Library day* on Thursdays. The **Reminders** page has a card per person with today's reminders and tomorrow's (to pack
+the night before). **Home** shows today's as the first column of the Lists card, far left: everyone's, each with whose
+it is, or only the picked person's when a circle in the top bar is picked. No reminders today → no column. There's
+nothing to tick off and no points. Kept on the Pi (`reminders.json` next to `opensky.json`, part of backups).
+
+**Turning it on:** add your family under [People](#people-who-a-calendar-or-list-belongs-to) first, then on the phone:
+**Reminders** → *Reminders page* on.
+
+**Adding reminders** happens on the screen: Reminders → **Manage** → the parent PIN (the [Chores](#chores) one, set on
+the phone under Chores; without one anyone can manage) → *+ Add a reminder*. A reminder has:
+- **Who it's for:** one or more people (*Library day* for two kids is one reminder).
+- **How often:** the same choices as chores: *Every day*; *Some days* (pick the weekdays); *All week*; or *Once* on a
+  date (only that day).
+
+Tap a reminder in Manage to change or remove it. Renaming a person on the phone moves their reminders to the new name.
 
 ## Photos
 ```json

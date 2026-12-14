@@ -27,6 +27,10 @@
 .hd-left > .hd-lists[hidden] { display: none; }
 .hd-root.hd-no-lists .hd-left > .hd-calendar { flex: 1 1 auto; }
 /* the picked person's chores (a list column in their color): what each is worth on the right */
+/* today's reminders (far left): rows to read, with whose they are */
+.hd-rem-col .lc-item-text { cursor: default; }
+.hd-rem-who { margin-left: auto; flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 45%; }
+.hd-rem-tag { padding: 2px 9px; border-radius: 999px; background: var(--rem-c, #9ca3af); color: #fff; font-size: 13px; font-weight: 800; white-space: nowrap; }
 .hd-chore-pts { margin-left: auto; flex: none; padding: 2px 9px; border-radius: 999px; background: #fef9c3; color: #854d0e; font-size: 13px; font-weight: 800; white-space: nowrap; }
 
 /* Right column: dinner, countdowns, and the photo card filling the rest */

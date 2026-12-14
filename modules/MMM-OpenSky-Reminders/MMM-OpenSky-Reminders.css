@@ -1,0 +1,13 @@
+/* MMM-OpenSky-Reminders: the Chores page's look (MMM-OpenSky-Chores.css) with rows to read, not to tick. */
+
+.rm-root h3.rm-day {
+  margin: 6px 4px 0; font-family: inherit; font-size: 15px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
+  color: #4b5563; border: 0; line-height: 1.2;
+}
+.rm-root h3.rm-day:first-child { margin-top: 0; }
+.rm-root .rm-item { cursor: default; min-height: 60px; }
+.rm-root .rm-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--ch-bar); }
+.rm-root .rm-item.rm-tomorrow { background: rgba(255, 255, 255, .6); box-shadow: none; }
+.rm-root .rm-item.rm-tomorrow .rm-dot { background: transparent; border: 2px solid var(--ch-bar); box-sizing: border-box; }
+.rm-root .rm-none { margin: 0 4px; color: #6b7280; font-size: 16px; }
+.rm-root .rm-panel { flex: 1 1 auto; }

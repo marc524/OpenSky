@@ -194,5 +194,12 @@ ok("32 Cameras page: its module on page 3, the button labelled Cameras with the 
   JSON.stringify(mod(cam, "MMM-pages").config.modules[2]) === '["MMM-OpenSky-Surveillance"]' && camTile && camTile.index === 2 && camTile.label === "Cameras" && camTile.icon === "video"
   && !/192\.0\.2\.7|testers-cam|cam-pw/.test(JSON.stringify(cam)), camTile);
 
+// Reminders: a page with the people and the first day of the week, labelled Reminders with the bell; the PIN stays out
+const rm = build({ pages: ["home", "chores", "reminders"], locale: { firstDayOfWeek: 1 }, profiles: [{ name: "Tess", color: "pink" }, { name: "Toby" }] }, { chores: { pin: "97531" } });
+const rmm = mod(rm, "MMM-OpenSky-Reminders"), rmTile = mod(rm, "MMM-OpenSky-Sidebar").config.pages.find((p) => p.key === "reminders");
+ok("33 Reminders page: its module on page 3 with the people and Monday weeks, the button labelled Reminders with the bell; no PIN in the config",
+  !!rmm && JSON.stringify(mod(rm, "MMM-pages").config.modules[2]) === '["MMM-OpenSky-Reminders"]' && rmm.config.people.map((p) => p.name).join() === "Tess,Toby"
+  && rmm.config.firstDayOfWeek === 1 && rmTile && rmTile.label === "Reminders" && rmTile.icon === "bell" && !/97531/.test(JSON.stringify(rm)), rmm && rmm.config);
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`SUMMARY pass=${passed} fail=${failed}`);

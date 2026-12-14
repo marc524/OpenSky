@@ -54,6 +54,7 @@
     countdowns: `<svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>`,
     cameras: `<svg viewBox="0 0 24 24"><path d="M15 10l4.553-2.276A1 1 0 0 1 21 8.618v6.764a1 1 0 0 1-1.447.894L15 14v-4z"/><rect x="3" y="6" width="12" height="12" rx="2"/></svg>`,
     chores: `<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17.5" rx="2.5"/><path d="M9 2.5h6v3H9z"/><path d="M8.5 13l2.5 2.5 4.5-5"/></svg>`,
+    bell: `<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>`,
     plus: `<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>`,
     up: `<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>`,
     down: `<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>`,
@@ -194,8 +195,8 @@
     $app.innerHTML = "";
     $app.append(
       el("header", { class: "top" }, el("div", { class: "brand" }, el("img", { class: "brand-icon sm", src: "icon.png", alt: "" }), el("div", {}, el("b", {}, "OpenSky"), el("small", {}, S.family.name || "Setup")))),
-      el("nav", { class: "jump" }, ...[["family", "Family"], ["calendars", "Calendars"], ["lists", "Lists"], ["meals", "Meals"], ["countdowns", "Countdowns"], ["chores", "Chores"], ["photos", "Photos"], ["cameras", "Cameras"], ["pages", "Pages"], ["web", "Web pages"], ["extras", "Extras"], ["backup", "Backup"]].map(([id, t]) => el("a", { href: `#${id}` }, t))),
-      familyCard(), calendarsCard(), listsCard(), mealsCard(), countdownsCard(), choresCard(), photosCard(), camerasCard(), pagesCard(), webCard(), extrasCard(), backupCard(),
+      el("nav", { class: "jump" }, ...[["family", "Family"], ["calendars", "Calendars"], ["lists", "Lists"], ["meals", "Meals"], ["countdowns", "Countdowns"], ["chores", "Chores"], ["reminders", "Reminders"], ["photos", "Photos"], ["cameras", "Cameras"], ["pages", "Pages"], ["web", "Web pages"], ["extras", "Extras"], ["backup", "Backup"]].map(([id, t]) => el("a", { href: `#${id}` }, t))),
+      familyCard(), calendarsCard(), listsCard(), mealsCard(), countdownsCard(), choresCard(), remindersCard(), photosCard(), camerasCard(), pagesCard(), webCard(), extrasCard(), backupCard(),
       el("p", { class: "fine end" }, "Changes reach the screen when you tap Finish."),
       el("div", { class: "bar" }));
     renderBar();
@@ -721,6 +722,23 @@
     return section("chores", "chores", "Chores", "Who does what, with streaks and points", ...body.filter(Boolean));
   }
 
+  // Reminders: what each person has to remember on which days (school: "Bring your trumpet" on Mondays). They're added
+  // on the screen (Reminders page → Manage, behind the Chores parent PIN); here only the page is switched on or off.
+  function remindersCard() {
+    const hasPage = S.pages.includes("reminders"), people = (S.profiles || []).length, pinSet = isSet("chores.pin");
+    const body = [
+      people ? null : el("p", { class: "hint" }, "Add your family under People first: reminders are for a person."),
+      el("div", { class: "line" }, el("span", {}, el("b", {}, "Reminders page"), el("small", {}, "A card per person with today's and tomorrow's reminders; today's also show on Home")), toggle(hasPage, (v) => {
+        if (v && !S.pages.includes("reminders")) { const at = S.pages.indexOf("chores") >= 0 ? S.pages.indexOf("chores") : S.pages.indexOf("lists"); S.pages.splice(at >= 0 ? at + 1 : S.pages.length, 0, "reminders"); }
+        else if (!v && S.pages.length > 1) S.pages.splice(S.pages.indexOf("reminders"), 1);
+        change(); render();
+      }, "Reminders page")),
+      el("p", { class: "hint" }, pinSet ? "Reminders are added on the screen: Reminders page → Manage, with the parent PIN (under Chores)."
+        : "Reminders are added on the screen: Reminders page → Manage. Set a parent PIN under Chores to keep the kids from changing them.")
+    ];
+    return section("reminders", "bell", "Reminders", "What to remember on which days, per person", ...body.filter(Boolean));
+  }
+
   function countdownsCard() {
     if (!S.countdowns || typeof S.countdowns !== "object" || Array.isArray(S.countdowns)) S.countdowns = {};
     const CD = S.countdowns;
@@ -944,7 +962,7 @@
   }
 
   function pagesCard() {
-    const names = { home: "Home", calendar: "Calendar", lists: "Lists", countdowns: "Countdowns", chores: "Chores", ...(S.meals && ["mealie", "local", "both"].includes(S.meals.provider) ? { meals: "Meals" } : {}), wordgame: "Games", weather: "Weather", surveillance: "Cameras", timer: "Timer", music: "Music" };
+    const names = { home: "Home", calendar: "Calendar", lists: "Lists", countdowns: "Countdowns", chores: "Chores", reminders: "Reminders", ...(S.meals && ["mealie", "local", "both"].includes(S.meals.provider) ? { meals: "Meals" } : {}), wordgame: "Games", weather: "Weather", surveillance: "Cameras", timer: "Timer", music: "Music" };
     for (const [k, e] of Object.entries(S.embeds)) names[k] = (e && e.title) || k;
     const all = [...S.pages.filter((p) => names[p]), ...Object.keys(names).filter((k) => !S.pages.includes(k))];
     const box = el("div", { class: "rows" });
@@ -996,7 +1014,7 @@
       err), [["Cancel", "", () => {}], ["Add", "primary", () => {
       let key = d.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "web";
       if (/^[^a-z]/.test(key)) key = `web-${key}`;
-      const reserved = ["home", "calendar", "lists", "countdowns", "chores", "meals", "wordgame", "weather", "surveillance", "timer", "music", "settings"];
+      const reserved = ["home", "calendar", "lists", "countdowns", "chores", "reminders", "meals", "wordgame", "weather", "surveillance", "timer", "music", "settings"];
       while (S.embeds[key] || reserved.includes(key)) key += "-2";
       const bad = !d.title ? "Please give it a label" : !/^https?:\/\/\S+$/i.test(d.url) ? "The address starts with http:// or https://" : d.pin && !/^\d{4,8}$/.test(d.pin) ? "A PIN is 4 to 8 digits" : null;
       if (bad) { err.textContent = bad; return false; }

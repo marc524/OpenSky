@@ -44,6 +44,7 @@ const countdowns = require(path.join(global.root_path || process.cwd(), "modules
 const mealie = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "mealie.js"));
 const synology = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "synology.js"));
 const chores = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "chores.js"));
+const reminders = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "reminders.js"));
 const music = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "music.js"));
 
 const DRY = process.env.OPENSKY_DRY_RUN === "1";
@@ -119,7 +120,7 @@ function applySecret(root, dotted, value) {
 }
 
 module.exports = NodeHelper.create({
-  // People renamed on the phone ([[from, to]], sent with Save): their chores, ticks and points move to the new name,
+  // People renamed on the phone ([[from, to]], sent with Save): their chores, ticks, points and reminders move to the new name,
   // and so do their game boards and stats (wordgame / connections / strands / quartiles .json → players.<name>).
   // Only a real rename counts: from was a person before and isn't now, to is one now and wasn't before.
   followRenames(before, after, renames) {
@@ -132,6 +133,9 @@ module.exports = NodeHelper.create({
     try {
       chores.change((d) => { real.forEach(([a, b]) => chores.rename(d, a, b)); return d; });
     } catch (e) { console.error(`[OpenSky] phone setup: couldn't move chores to a new name: ${e.message}`); }
+    try {
+      if (reminders.read().reminders.length) reminders.change((d) => { real.forEach(([a, b]) => reminders.rename(d, a, b)); return d; });
+    } catch (e) { console.error(`[OpenSky] phone setup: couldn't move reminders to a new name: ${e.message}`); }
     for (const key of ["wordgame", "connections", "strands", "quartiles"]) {
       const file = backup.DATA[key];
       try {
@@ -142,7 +146,7 @@ module.exports = NodeHelper.create({
         if (moved) writeJson(file, g);
       } catch (e) { console.error(`[OpenSky] phone setup: couldn't move ${key} boards to a new name: ${e.message}`); }
     }
-    console.log(`[OpenSky] phone setup: ${real.length === 1 ? "a person was" : `${real.length} people were`} renamed; their chores and game boards moved too`);
+    console.log(`[OpenSky] phone setup: ${real.length === 1 ? "a person was" : `${real.length} people were`} renamed; their chores, reminders and game boards moved too`);
   },
 
   start() {

@@ -16,6 +16,8 @@
  *   No lists → the calendar takes the whole left side (full-height days).
  *   With a person picked in the top bar (OPENSKY_PROFILE_FILTER), their chores come first (from the Chores page module:
  *   OPENSKY_CHORES {board}); ticking one → OPENSKY_CHORE_TOGGLE {id, name}.
+ *   Today's reminders (from the Reminders page module: OPENSKY_REMINDERS {board}) are the first column, far left: everyone's
+ *   (one row per reminder, with whose it is), or only the picked person's. Nothing to tick; no reminders today → no column.
  * Countdowns card (above the lists): the nearest two from opensky.json → countdowns (lib/client/countdowns.js; only those with
  *   home !== false): photo, title, date, days to go; hidden when none is current. Tap one (or "See all") → the Countdowns page.
  *   The list comes from the config at start, then from the node helper (CD_STATE) after any change made on the screen.
@@ -51,6 +53,7 @@ Module.register("MMM-OpenSky-Home", {
     this.lists = new Map();      // list provider → lists
     this.picked = null;          // the person picked in the top bar
     this.choreBoard = [];        // the Chores page's board (OPENSKY_CHORES)
+    this.reminderBoard = [];     // the Reminders page's board (OPENSKY_REMINDERS)
     this.weekOffset = 0;
     this.forecast = {};          // "YYYY-MM-DD" → { high, id }
     this.lastDay = new Date().toDateString();
@@ -102,6 +105,9 @@ Module.register("MMM-OpenSky-Home", {
     } else if (n === "OPENSKY_CHORES" && payload && Array.isArray(payload.board)) {
       this.choreBoard = payload.board;
       if (this.picked) this.renderLists();
+    } else if (n === "OPENSKY_REMINDERS" && payload && Array.isArray(payload.board)) {
+      this.reminderBoard = payload.board;
+      this.renderLists();
     } else if (n === "OPENSKY_LISTS" && payload && payload.source) {
       this.lists.set(payload.source, Array.isArray(payload.lists) ? payload.lists : []);
       this.renderLists();
@@ -609,16 +615,19 @@ Module.register("MMM-OpenSky-Home", {
     if (!this.root) return;
     const all = [...this.lists.entries()].flatMap(([source, lists]) => lists.filter((l) => (this.picked ? l.personHome !== false : l.home !== false)).map((l) => ({ ...l, source })));
     const chores = this.picked ? this.choreBoard.find((b) => b.name === this.picked) : null;
+    const reminders = this.todaysReminders();
+    const first = (reminders.length ? 1 : 0) + (chores ? 1 : 0);
     const card = this.root.querySelector(".hd-lists");
-    const count = Math.min(4, all.length + (chores ? 1 : 0));
+    const count = Math.min(4, all.length + first);
     const before = card.hidden;
     card.hidden = !count;
     this.root.classList.toggle("hd-no-lists", !count);
     const cols = card.querySelector(".hd-list-columns");
     cols.style.setProperty("--list-count", Math.max(1, count));
     cols.innerHTML = "";
+    if (reminders.length) cols.appendChild(this.remindersColumn(reminders));
     if (chores) cols.appendChild(this.choresColumn(chores));
-    all.slice(0, 4 - (chores ? 1 : 0)).forEach((list, idx) => {
+    all.slice(0, 4 - first).forEach((list, idx) => {
       const send = (n, extra) => this.sendNotification(n, { source: list.source, listId: list.id, ...extra });
       cols.appendChild(window.OpenSkyListColumn.render(list, {
         add: () => send("OPENSKY_LIST_ADD"),
@@ -627,6 +636,41 @@ Module.register("MMM-OpenSky-Home", {
       }, { alt: idx % 2 === 1, compact: true }));
     });
     if (before !== card.hidden) this.renderCalendar();   // the days got taller or shorter: fit their events again
+  },
+
+  // Today's reminders: the picked person's, or everyone's with one row per reminder ([{ id, title, who: [names] }])
+  todaysReminders() {
+    const rows = new Map();
+    this.reminderBoard.filter((b) => !this.picked || b.name === this.picked).forEach((b) => (b.today || []).forEach((r) => {
+      if (!rows.has(r.id)) rows.set(r.id, { id: r.id, title: r.title, who: [] });
+      rows.get(r.id).who.push(b.name);
+    }));
+    return [...rows.values()];
+  },
+
+  // A list column to read (no circles to tick, no +): each row says whose it is in their color, unless a person is picked
+  remindersColumn(items) {
+    const col = window.OpenSkyListColumn.render({ id: "reminders", title: this.picked ? `${this.picked}'s reminders` : "Reminders", color: "purple",
+      items: items.map((r) => ({ id: r.id, text: r.title })) }, { add: () => {}, check: () => {}, edit: () => {} }, { compact: true });
+    col.classList.add("hd-rem-col");
+    col.querySelectorAll(".lc-add-item, .lc-check").forEach((b) => b.remove());
+    if (!this.picked) {
+      const E = window.OpenSkyEventColors;
+      col.querySelectorAll(".lc-item").forEach((row, i) => {
+        const tags = document.createElement("span");
+        tags.className = "hd-rem-who";
+        items[i].who.forEach((name) => {
+          const P = (this.config.people || []).find((p) => p.name === name) || {}, c = E && P.color ? E.colorOf(P.color) : null;
+          const t = document.createElement("span");
+          t.className = "hd-rem-tag";
+          if (c) t.style.setProperty("--rem-c", E.pair(c)[1]);
+          t.textContent = name;
+          tags.appendChild(t);
+        });
+        row.appendChild(tags);
+      });
+    }
+    return col;
   },
 
   // The picked person's chores still to do today, as a list column in their color; tap to tick one off
