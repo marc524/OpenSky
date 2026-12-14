@@ -31,7 +31,7 @@ Module.register("MMM-OpenSky-CountdownsPage", {
       this.root.className = "cp-root";
       this.root.innerHTML = `
         <header class="cp-head">
-          <span class="cp-title">${this.gift()}Countdowns</span>
+          <span class="cp-title">${this.stopwatch()}Countdowns</span>
           <button type="button" class="cp-add">+ Add countdown</button>
         </header>
         <div class="cp-msg" hidden></div>
@@ -125,8 +125,8 @@ Module.register("MMM-OpenSky-CountdownsPage", {
     return e;
   },
 
-  gift() {
-    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>';
+  stopwatch() {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7"/><path d="M14.5 10.5 12 13M17 8l1-1M14 3h-4"/></svg>';
   },
 
   render() {
@@ -146,7 +146,7 @@ Module.register("MMM-OpenSky-CountdownsPage", {
       const [bg, bar] = E ? E.pair(c.color) : ["#ffc9a3", "#ec7a2c"];
       card.style.setProperty("--evc-bg", bg); card.style.setProperty("--evc-bar", bar);
       const pic = this.el("div", "cp-pic");
-      pic.innerHTML = this.gift();
+      pic.innerHTML = this.stopwatch();
       if (c.photo) { const im = this.el("img"); im.alt = ""; im.src = `/opensky-countdown/${encodeURIComponent(c.id)}`; im.onerror = () => im.remove(); pic.append(im); }
       const body = this.el("div", "cp-body");
       const text = this.el("div", "cp-text");

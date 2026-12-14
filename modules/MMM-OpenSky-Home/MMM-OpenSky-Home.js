@@ -301,7 +301,7 @@ Module.register("MMM-OpenSky-Home", {
     card.hidden = !shown.length;
     const head = document.createElement("header");
     head.className = "hd-card-head";
-    const label = document.createElement("span"); label.className = "hd-card-label"; label.innerHTML = this.icon("gift");
+    const label = document.createElement("span"); label.className = "hd-card-label"; label.innerHTML = this.icon("stopwatch");
     label.append(document.createTextNode(" Countdowns"));
     head.append(label);
     if (page !== null && all.length > shown.length) {
@@ -316,7 +316,7 @@ Module.register("MMM-OpenSky-Home", {
       const [bg, bar] = E ? E.pair(c.color) : ["#ffc9a3", "#ec7a2c"];
       r.style.setProperty("--evc-bg", bg); r.style.setProperty("--evc-bar", bar);
       const pic = document.createElement("span"); pic.className = "hd-cd-pic";
-      pic.innerHTML = this.icon("gift");
+      pic.innerHTML = this.icon("stopwatch");
       if (c.photo) { const im = document.createElement("img"); im.alt = ""; im.src = `/opensky-countdown/${encodeURIComponent(c.id)}`; im.onerror = () => im.remove(); pic.append(im); }
       const t = document.createElement("span"); t.className = "hd-cd-text";
       const name = document.createElement("b"); name.textContent = c.title;   // (text, never HTML)
@@ -738,7 +738,7 @@ Module.register("MMM-OpenSky-Home", {
       list: `<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>`,
       image: `<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>`,
       food: `<path d="M5 3v7a2 2 0 0 0 2 2h1v9M10 3v7M7.5 3v6"/><path d="M18 21V3c-2.2 0-4 2.2-4 6v4h4"/>`,
-      gift: `<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>`,
+      stopwatch: `<circle cx="12" cy="13" r="7"/><path d="M14.5 10.5 12 13M17 8l1-1M14 3h-4"/>`,
       left: `<path d="M15 5l-7 7 7 7"/>`, right: `<path d="M9 5l7 7-7 7"/>`, plus: `<path d="M12 5v14M5 12h14"/>`
     }[name];
     return `<svg class="hd-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
