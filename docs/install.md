@@ -22,7 +22,7 @@ About 20 minutes, most of it waiting. You don't need to know Linux; just copy an
 On the Pi, open **Terminal** (the black icon at the top) and paste these lines one at a time:
 
 ```bash
-git clone https://github.com/CosmoJM/OpenSky.git ~/OpenSky
+git clone https://github.com/marc524/OpenSky.git ~/OpenSky
 cd ~/OpenSky
 ./install.sh
 ```
@@ -59,6 +59,14 @@ Next steps, all in [configure.md](configure.md):
 To change settings, open Terminal and type `opensky edit`. Save with Ctrl+O, Enter, then exit with Ctrl+X. Then type `opensky restart`.
 
 ## Updating
+**This copy** (marc524/OpenSky):
+```bash
+cd ~/OpenSky && git pull && ./install.sh --yes && opensky restart
+```
+This gets the newest version of this copy, re-runs the installer (no questions) and restarts. Don't use `opensky update`
+or Settings → Update: they switch to the newest OpenSky release, which doesn't have this copy's additions.
+
+**OpenSky itself** (installed from CosmoJM/OpenSky):
 ```bash
 opensky update
 ```
