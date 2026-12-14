@@ -13,7 +13,7 @@
   background: #fff; color: #1f2937; box-shadow: 0 20px 60px rgba(0, 0, 0, .3);
 }
 .osm-head { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-.osm-title { font-size: 30px; font-weight: 800; letter-spacing: -.3px; line-height: 1.15; min-width: 0; }
+.osm-title { font-size: 30px; font-weight: 800; letter-spacing: -.3px; line-height: 1.25; min-width: 0; }
 .osm-x { flex: 0 0 auto; width: 52px; height: 52px; border: 0; border-radius: 50%; background: #f3f4f6; color: #4b5563; font-size: 30px; line-height: 1; cursor: pointer; }
 .osm-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 26px; overflow: hidden; }
 .osm-wait { grid-column: 1 / -1; margin: 30px 0; text-align: center; font-size: 20px; color: #6b7280; }
