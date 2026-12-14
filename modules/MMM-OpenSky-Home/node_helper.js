@@ -48,7 +48,8 @@ module.exports = NodeHelper.create({
       const to = p && p.to === "saver" ? "saver" : undefined;
       if (!this.source) return this.sendSocketNotification("PHOTO_ERROR", { message: "Photos aren't set up", to });
       try {
-        this.sendSocketNotification("PHOTO", { ...(await this.source.next()), to });
+        // Home's card shows one photo at a time; the full-screen screensaver can put two portraits side by side
+        this.sendSocketNotification("PHOTO", { ...(await this.source.next({ single: to !== "saver" })), to });
       } catch (e) {
         const folder = ["immich", "flickr"].includes(this.settings.provider) ? null : (this.settings.folder || "~/Pictures");
         const message = /no photos/.test(e.message) && folder

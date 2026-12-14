@@ -14,6 +14,9 @@ const DIR = path.join(__dirname, "fixtures", "photos");
   const portraits = [...seen.values()].filter((p) => p.portrait).length;
   ok("3 portrait detection incl. the rotated one (3 portraits)", portraits === 3, `(${portraits})`);
   ok("4 portraits come in pairs", ok.pairs > 0 && !ok.lonelyPortrait, `(pairs ${ok.pairs})`);
+  let singles = 0, portraitAlone = 0;
+  for (let k = 0; k < 20; k++) { const n = await src.next({ single: true }); if (n.photos.length === 1) singles++; if (n.photos[0].portrait && n.photos.length === 1) portraitAlone++; }
+  ok("4b next({ single: true }) (Home's card): always one photo, portraits too", singles === 20 && portraitAlone > 0, `(${singles} single, ${portraitAlone} portraits)`);
   const rot = [...seen.values()].find((p) => p.date && p.date.startsWith("2024-07-04"));
   ok("5 date from EXIF", !!rot);
   const img = await src.image([...seen.keys()][0]);

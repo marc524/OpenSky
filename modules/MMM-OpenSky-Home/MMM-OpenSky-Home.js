@@ -388,14 +388,14 @@ Module.register("MMM-OpenSky-Home", {
     setTimeout(() => el.remove(), now ? 0 : 450);
   },
 
-  // Preload, then crossfade. Two portrait photos → side by side, each filling its half. A single photo close to the
-  // card's shape fills the card; any other single photo is shown whole on a blurred copy of itself (no cropped heads).
-  // target: the photo card, or the screensaver.
+  // Preload, then crossfade. Home's card: one photo, always shown whole (scaled down to fit, on a blurred copy of itself).
+  // The screensaver: two portrait photos side by side, each filling its half; a single photo close to the screen's shape
+  // fills it, any other is shown whole. target: the photo card, or the screensaver.
   showPhoto(p, target) {
     const saver = !!target;
     const card = target || (this.root && this.root.querySelector(".hd-photo"));
     const done = () => { if (saver) this.saverPending = 0; else this.photoPending = 0; };
-    const photos = ((p && p.photos) || []).filter((ph) => ph && ph.id).slice(0, 2);
+    const photos = ((p && p.photos) || []).filter((ph) => ph && ph.id).slice(0, saver ? 2 : 1);
     if (!card || !photos.length) { done(); return; }
     const url = (ph) => `/opensky-photo/${encodeURIComponent(ph.id)}`;
     const load = (ph) => new Promise((resolve, reject) => { const img = new Image(); img.onload = () => resolve(img); img.onerror = reject; img.src = url(ph); });
@@ -408,7 +408,7 @@ Module.register("MMM-OpenSky-Home", {
       photos.forEach((ph, k) => {
         const img = imgs[k];
         const cellRatio = photos.length === 2 ? (box.width / 2) / box.height : box.width / box.height;
-        const cover = box.height > 0 && Math.abs(img.naturalWidth / img.naturalHeight - cellRatio) < 0.45;
+        const cover = saver && box.height > 0 && Math.abs(img.naturalWidth / img.naturalHeight - cellRatio) < 0.45;
         const cell = document.createElement("div");
         cell.className = "hd-ph-cell" + (cover ? " cover" : "");
         cell.innerHTML = `<div class="hd-ph-blur"></div><img class="hd-ph-img" alt="">`;
