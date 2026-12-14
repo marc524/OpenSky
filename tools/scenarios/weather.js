@@ -1,6 +1,6 @@
 // The Weather page (against a fake Open-Meteo): its sidebar button sits where opensky.json → pages puts it; the
 // forecast and the other cities show; "Change" opens Settings → Weather, where a city is found, added, moved and
-// removed, and the page follows each time without a restart.
+// removed, and the page follows each time without a restart. The radar box opens the full-screen radar and goes back.
 const http = require("http");
 const PORT = 8095, BASE = `http://127.0.0.1:${PORT}`;
 const asked = [];
@@ -8,6 +8,12 @@ const fake = http.createServer((req, res) => {
   const u = new URL(req.url, "http://x"), q = Object.fromEntries(u.searchParams);
   asked.push(u.pathname);
   const json = (o) => { res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify(o)); };
+  // the radar (a fake RainViewer): two pictures; the map and radar tiles themselves are a 1-pixel PNG
+  if (u.pathname === "/radar/public/weather-maps.json") return json({ host: BASE, radar: { past: [{ time: 1797238800, path: "/v2/radar/a" }, { time: 1797239400, path: "/v2/radar/b" }] } });
+  if (/^\/(v2|map)\//.test(u.pathname)) {
+    res.writeHead(200, { "Content-Type": "image/png" });
+    return res.end(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkqPhfDwAEsAIbUTmN8wAAAABJRU5ErkJggg==", "base64"));
+  }
   if (u.pathname === "/geo") {
     return json({ results: /^testburg/i.test(q.name || "") ? [
       { name: "Testburg", admin1: "Michigan", country: "United States", country_code: "US", latitude: 42.1, longitude: -85.1 },
@@ -40,10 +46,20 @@ module.exports = async (page, h) => {
   ok("the Weather button is where pages puts it (between Lists and Timer)", JSON.stringify(await tiles()) === JSON.stringify(["home", "calendar", "lists", "weather", "timer"]), await tiles());
   await h.tap(".os-page-weather");
   await until(async () => (await cities()).length === 2);
-  ok("the page: now, 8 days, and the other cities as \"Name, ST\" / \"Name, Country\"",
-    await page.evaluate(() => /\d+°/.test(document.querySelector(".wx-now-temp").textContent) && document.querySelectorAll(".wx-day").length === 8) &&
+  ok("the page: now, the graph, Plan around it, 6 days, and the other cities as \"Name, ST\" / \"Name, Country\"",
+    await page.evaluate(() => /\d+°/.test(document.querySelector(".wx-now-temp").textContent) && !!document.querySelector(".wx-graph svg path")
+      && document.querySelectorAll(".wx-plan-card").length >= 2 && document.querySelectorAll(".wx-day").length === 6) &&
     JSON.stringify(await cities()) === '["Rome, Italy","Savage, MN"]', await cities());
   await h.shot("weather");
+  await until(() => page.evaluate(() => document.querySelectorAll(".wx-radar-slot .wx-frame").length === 2));
+  await h.tap(".wx-radar-open");
+  await until(() => page.evaluate(() => !document.querySelector(".wx-full").hidden && !!document.querySelector(".wx-stage .wx-map")));
+  ok("the radar: two pictures in the box; tapping it opens the full radar with the map",
+    await page.evaluate(() => !document.querySelector(".wx-full").hidden && !!document.querySelector(".wx-stage .wx-map") && document.querySelectorAll(".wx-stage .wx-frame").length === 2));
+  await h.shot("weather-radar");
+  await h.tap(".wx-back");
+  await until(() => page.evaluate(() => document.querySelector(".wx-full").hidden && !!document.querySelector(".wx-radar-slot .wx-map")));
+  ok("\"Weather\" goes back: the map is in its box again", await page.evaluate(() => document.querySelector(".wx-full").hidden && !!document.querySelector(".wx-radar-slot .wx-map")));
 
   // "Change" → Settings, at its Weather part
   await h.tap(".wx-cities .wx-edit-btn");
@@ -74,11 +90,14 @@ module.exports = async (page, h) => {
   await rm();
   await until(async () => (await rows()).length === 2 && (await cities()).length === 2);
   ok("removed: gone from Settings and the page", JSON.stringify(await cities()) === '["Testburg, MI","Savage, MN"]', await cities());
-  ok("only the fake Open-Meteo was asked", asked.includes("/geo") && asked.includes("/forecast"), [...new Set(asked)]);
+  ok("only the fakes were asked (Open-Meteo, RainViewer)", asked.includes("/geo") && asked.includes("/forecast") && asked.includes("/radar/public/weather-maps.json"), [...new Set(asked)]);
 };
 module.exports.patchSettings = (s) => {
   s.pages = ["home", "calendar", "lists", "weather", "timer"];
   s.location = { name: "Testville", latitude: 42.9, longitude: -85.8 };
   s.weather = { ...(s.weather || {}), cities: [{ name: "Rome", region: "Lazio", country: "Italy", countryCode: "IT", latitude: 41.89, longitude: 12.51 }, "Savage, MN"] };
 };
-module.exports.env = { OPENSKY_FORECAST_URL: `${BASE}/forecast`, OPENSKY_GEOCODE_URL: `${BASE}/geo` };
+module.exports.env = {
+  OPENSKY_FORECAST_URL: `${BASE}/forecast`, OPENSKY_GEOCODE_URL: `${BASE}/geo`,
+  OPENSKY_RADAR_URL: `${BASE}/radar`, OPENSKY_RADAR_BASE: `${BASE}/map/{z}/{y}/{x}`
+};

@@ -3,15 +3,15 @@
  * Sizes are for OpenSky's 1920×1080 design. The Sidebar scales the whole screen to fit, so don't convert them.
  *
  * ---- Changing the layout ----
- * The four sections are .wx-now, .wx-hourly, .wx-daily and .wx-cities, in two columns (built by the .js file):
+ * Three rows (built by the .js file):
  *
- *     .wx-col-main   .wx-now (fills the column)      .wx-col-side   .wx-daily (fills the column)
- *                    .wx-hourly (as tall as needed)                 .wx-cities (as tall as its rows of cities)
+ *     .wx-row-top      .wx-now | .wx-graph                       (a fixed height)
+ *     .wx-row-plan     .wx-plan                                  (as tall as its cards)
+ *     .wx-row-bottom   .wx-daily | .wx-radar | .wx-cities        (takes what's left)
  *
- * The cities box grows a row for every two cities (up to three rows); the daily forecast takes what's left, so there's
- * no empty space under the cities. Tile height: .wx-city-grid grid-auto-rows. Column widths: flex on .wx-col-main/-side.
- * To leave a section out, use weather.page.sections in opensky.json; the other one in its column fills the column, and
- * a column with nothing in it is left out, so the other takes the full width.
+ * Widths: flex on the cards. A row's sections left out (weather.page.sections) → the others share the row; a row with
+ * none is left out and the bottom row (or, without it, the top row) takes the room.
+ * The sky colors and the plan / radar look follow chelming/OpenSky's Weather page (MIT).
  */
 
 .wx-root {
@@ -27,6 +27,7 @@
   font-family: inherit;
   text-align: left;
 }
+.wx-root [hidden] { display: none !important; }
 
 /* ---- page title ---- */
 .wx-head {
@@ -36,8 +37,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 44px;
-  margin: 0 6px 14px;
+  min-height: 40px;
+  margin: 0 6px 10px;
   border: 0;
 }
 .wx-title { display: inline-flex; align-items: center; gap: 10px; font-size: 26px; font-weight: 800; color: #1f2937; }
@@ -46,150 +47,231 @@
 .wx-config-error { color: #e04848; font-weight: 700; }   /* opensky.json isn't valid JSON */
 
 .wx-msg { margin: 60px auto; max-width: 900px; font-size: 22px; line-height: 1.5; color: #6b7280; text-align: center; }
+.wx-note { margin: 4px 0; font-size: 17px; color: #6b7280; }
 
-/* ---- the layout: two columns; change it here ---- */
-.wx-grid { flex: 1; min-height: 0; display: flex; gap: 18px; }
-.wx-col { display: flex; flex-direction: column; gap: 18px; min-width: 0; min-height: 0; }
-.wx-col-main { flex: 1.15 1 0; }
-.wx-col-side { flex: 1 1 0; }
-.wx-now, .wx-daily { flex: 1 1 0; min-height: 0; }   /* take what the other section in the column leaves */
-.wx-hourly, .wx-cities { flex: none; }               /* as tall as their content */
-.wx-col > .wx-card:only-child { flex: 1 1 0; min-height: 0; }   /* alone in its column (sections): fill it */
+/* ---- the layout: three rows; change it here ---- */
+.wx-grid { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+.wx-row { display: flex; gap: 16px; min-height: 0; }
+.wx-row-top { flex: 0 0 330px; }
+.wx-row-plan { flex: none; }
+.wx-row-bottom { flex: 1 1 0; }
+.wx-grid:not(:has(.wx-row-bottom)) > .wx-row-top { flex: 1 1 0; }
+.wx-now { flex: 1.05 1 0; }
+.wx-graph { flex: 1 1 0; }
+.wx-plan { flex: 1 1 0; }
+.wx-daily { flex: 1.1 1 0; }
+.wx-radar { flex: 1 1 0; }
+.wx-cities { flex: 1 1 0; }
 
 /* ---- cards ---- */
 .wx-card {
+  min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 22px 26px;
+  padding: 18px 24px;
   border-radius: 26px;
   background: #fff;
   box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 28px rgba(31, 41, 55, .07);
   box-sizing: border-box;
   overflow: hidden;
 }
-.wx-card-title {
-  margin: 0 0 14px;
+.wx-root h2 { text-transform: none; font-family: inherit; line-height: 1.2; letter-spacing: 0; }
+.wx-root .wx-card-title {
+  margin: 0 0 10px;
   font-size: 18px;
   font-weight: 700;
   letter-spacing: .02em;
   text-transform: uppercase;
   color: #6b7280;
 }
+.wx-card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; min-height: 30px; }
+.wx-root .wx-card-head .wx-card-title { margin: 0; }
 
-/* ---- now ---- */
-.wx-now { justify-content: space-between; background: linear-gradient(160deg, var(--os-accent-tint, #fff1ea), #fff 60%); }
-.wx-now-main { display: flex; align-items: center; gap: 28px; flex: 1; min-height: 0; }
-.wx-now-icon { flex: none; width: 200px; height: 200px; }
-.wx-now-text { display: flex; flex-direction: column; gap: 6px; }
-.wx-now-temp { font-size: 132px; font-weight: 300; line-height: 1; letter-spacing: -.03em; }
-.wx-now-cond { font-size: 32px; font-weight: 700; }
-.wx-now-hilo { font-size: 22px; color: #6b7280; }
-
-.wx-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
-.wx-tile {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 14px 16px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, .75);
-  border: 1px solid #eef0f3;
+/* ---- now: colored like the sky (data-sky from weather-copy.js's skyKind) ---- */
+.wx-now {
+  flex-direction: row;
+  gap: 26px;
+  padding: 22px 26px;
+  --sky-ink: #10253d; --sky-soft: #1b3a5c; --chip-bg: rgba(255, 255, 255, .62); --chip-label: #3b4a5e;
+  background: linear-gradient(175deg, #79b6f2 0%, #bfe0fb 55%, #ffe9c4 100%);
+  color: var(--sky-ink);
 }
-.wx-tile-label { font-size: 15px; color: #6b7280; }
-.wx-tile-value { font-size: 26px; font-weight: 700; }
-
-/* ---- hourly ---- */
-.wx-hours {
-  display: grid;
-  grid-template-columns: repeat(var(--wx-hours, 12), minmax(0, 1fr));
-  gap: 6px;
+.wx-now[data-sky="cloudy"] { background: linear-gradient(175deg, #9db3c8 0%, #c9d6e2 55%, #eceff2 100%); }
+.wx-now[data-sky="rain"] { background: linear-gradient(175deg, #86a0bc 0%, #b4c5d6 55%, #dde5ed 100%); }
+.wx-now[data-sky="snow"] { background: linear-gradient(175deg, #a9c4e0 0%, #d3e2f1 55%, #f2f6fa 100%); }
+.wx-now[data-sky="night"] {
+  background: linear-gradient(175deg, #1c2a4d 0%, #34487a 55%, #5d6f9f 100%);
+  --sky-ink: #f4f7ff; --sky-soft: #d6def5; --chip-bg: rgba(255, 255, 255, .16); --chip-label: #d6def5;
 }
-.wx-hour { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; border-radius: 14px; }
-.wx-hour-now { background: var(--os-accent-tint, #fff1ea); }
-.wx-hour-time { font-size: 16px; color: #6b7280; white-space: nowrap; }
-.wx-hour-now .wx-hour-time { color: var(--os-accent-dark, #c2410c); font-weight: 700; }
-.wx-hour-icon { width: 40px; height: 40px; }
-.wx-hour-temp { font-size: 22px; font-weight: 700; }
+.wx-now-left { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; }
+.wx-now-right { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+.wx-now-place { font-size: 19px; font-weight: 800; color: var(--sky-soft); white-space: nowrap; }
+.wx-now-main { display: flex; align-items: center; gap: 12px; }
+.wx-now-temp { font-size: 120px; font-weight: 800; line-height: .95; letter-spacing: -5px; }
+.wx-now-icon { flex: none; width: 92px; height: 92px; }
+.wx-now-cond { font-size: 28px; font-weight: 800; }
+.wx-now-hilo { font-size: 20px; font-weight: 600; color: var(--sky-soft); }
+/* the day in one sentence, and what to wear (lib/client/weather-copy.js) */
+.wx-now-say { margin: 0; font-size: 20px; line-height: 1.35; font-weight: 600; }
+.wx-now-tips { display: flex; flex-wrap: wrap; gap: 8px; }
+.wx-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.wx-stat { display: flex; flex-direction: column; gap: 1px; padding: 7px 12px; border-radius: 14px; background: var(--chip-bg); min-width: 0; }
+.wx-stat-label { font-size: 13px; font-weight: 700; color: var(--chip-label); }
+.wx-stat-value { font-size: 19px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* chance of rain (hourly and daily) */
+/* tips: what to wear (colors from chelming/OpenSky) and when it rains */
+.wx-chip { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 99px; font-size: 16px; font-weight: 800; }
+.wx-chip svg { width: 16px; height: 16px; }
+.wx-chip-light { background: #fff4d6; color: #7a4a00; }
+.wx-chip-jacket { background: #fdeee9; color: #a8331a; }
+.wx-chip-coat { background: #e5f0fd; color: #154a8a; }
+.wx-chip-rain { background: #efe9fe; color: #4528b0; }
+.wx-chip-sky { background: #eef2f7; color: #334155; }
+
+/* ---- the next 24 hours as a graph ---- */
+.wx-graph-sub { margin-left: auto; font-size: 16px; font-weight: 600; color: #6b7280; }
+.wx-chart { position: relative; flex: 1 1 auto; min-height: 100px; margin: 26px 30px 0; }
+.wx-chart svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.wx-mark { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; }
+.wx-mark-label { position: absolute; bottom: 16px; white-space: nowrap; font-size: 15px; font-weight: 800; color: #1f2937; background: #fff; padding: 2px 8px; border-radius: 10px; box-shadow: 0 1px 4px rgba(0, 0, 0, .14); }
+.wx-dot { display: block; width: 16px; height: 16px; box-sizing: border-box; border-radius: 50%; background: var(--os-accent); border: 4px solid var(--os-accent); }
+.wx-dot-now { background: #fff; }
+.wx-ticks { position: relative; height: 24px; margin: 6px 30px 0; }
+.wx-tick { position: absolute; transform: translateX(-50%); font-size: 14px; font-weight: 700; color: #6b7280; white-space: nowrap; }
+.wx-rainline { display: flex; align-items: center; gap: 12px; border-top: 1px solid #f1f2f4; padding-top: 10px; margin-top: 4px; }
+.wx-rainline-label { flex: none; font-size: 14px; font-weight: 700; color: #6b7280; }
+.wx-rainline-bar { flex: 1; height: 10px; border-radius: 99px; background: #e8f1fb; position: relative; overflow: hidden; }
+.wx-rainline-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #3b8ee0; }
+.wx-rainline-text { flex: none; font-size: 15px; font-weight: 800; }
+
+/* ---- plan around it ---- */
+.wx-plan { padding: 16px 22px 18px; }
+.wx-plan-cards { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 14px; }
+.wx-plan-card { display: flex; flex-direction: column; gap: 4px; padding: 12px 18px 14px; border-radius: 20px; background: #f6f7fa; }
+.wx-plan-when { font-size: 15px; font-weight: 700; color: #6b7280; }
+.wx-plan-range { font-size: 28px; font-weight: 800; letter-spacing: -.5px; }
+.wx-plan-text { font-size: 16px; font-weight: 600; line-height: 1.3; color: #374151; }
+.wx-plan-card .wx-chip { margin-top: 4px; font-size: 14px; padding: 4px 12px; }
+
+/* chance of rain */
 .wx-rain { display: inline-flex; align-items: center; gap: 3px; font-size: 15px; color: #9ca3af; white-space: nowrap; }
 .wx-rain-likely { color: #2e8bd6; font-weight: 700; }
 .wx-drop { width: 13px; height: 13px; }
 
-/* ---- daily (fills what the cities leave: rows share the card evenly) ---- */
-.wx-daily, .wx-cities { padding: 18px 24px; }
-.wx-daily .wx-card-title { margin-bottom: 8px; }
+/* ---- this week (rows share the card evenly) ---- */
 .wx-days { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(0, 1fr); }
 .wx-day {
   display: grid;
-  /* name · icon · words · rain · low · range bar · high */
-  grid-template-columns: 70px 36px minmax(0, 1fr) 60px 46px minmax(110px, 1.1fr) 46px;
+  /* name · icon · rain · low · range bar · high */
+  grid-template-columns: 62px 32px 54px 40px minmax(60px, 1fr) 40px;
   align-items: center;
-  gap: 12px;
-  padding: 0 6px;
+  gap: 10px;
+  padding: 0 8px;
   border-bottom: 1px solid #f1f2f4;
 }
 .wx-day:last-child { border-bottom: 0; }
 .wx-day-today { background: var(--os-accent-tint, #fff1ea); border-radius: 12px; border-bottom-color: transparent; }
-.wx-day-name { font-size: 20px; font-weight: 700; }
-.wx-day-icon { width: 34px; height: 34px; }
-.wx-day-text { font-size: 17px; color: #4b5563; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wx-day-low { font-size: 20px; color: #6b7280; text-align: right; }
-.wx-day-high { font-size: 20px; font-weight: 700; }
+.wx-day-name { font-size: 19px; font-weight: 700; }
+.wx-day-icon { width: 32px; height: 32px; }
+.wx-day-low { font-size: 19px; color: #6b7280; text-align: right; }
+.wx-day-high { font-size: 19px; font-weight: 800; }
 
-/* the day's range on the week's scale: cool to warm */
-.wx-range { position: relative; height: 8px; border-radius: 4px; background: #eef0f3; }
-.wx-range-fill {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  min-width: 8px;
-  border-radius: 4px;
-  background: linear-gradient(90deg, #60a5fa, #fbbf24, #f97316);
+/* the day's range on the week's scale: the fill is the whole blue-to-red gradient, clipped to the day's low…high,
+   so a cold day shows blue and a hot day red */
+.wx-range { position: relative; height: 10px; border-radius: 5px; background: #eef0f3; }
+.wx-range-fill { position: absolute; inset: 0; border-radius: 5px; background: linear-gradient(90deg, #2563eb, #ef4444); }
+
+/* ---- radar box ---- */
+.wx-radar-stamp { font-size: 15px; font-weight: 700; color: #c93a19; }
+.wx-radar-hint { margin-left: auto; font-size: 14px; font-weight: 700; color: #6b7280; }
+.wx-radar-inset { position: relative; flex: 1 1 auto; min-height: 120px; border-radius: 18px; overflow: hidden; background: #e9e9ec; }
+.wx-radar-slot { position: absolute; inset: 0; }
+.wx-radar-open { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.wx-radar-foot { display: flex; align-items: baseline; gap: 10px; margin-top: 8px; }
+.wx-radar-status { font-size: 16px; font-weight: 700; }
+.wx-credit { margin-left: auto; font-size: 11px; color: #6b7280; }
+
+/* the map (in the box or the full view) */
+.wx-map { position: absolute; inset: 0; background: #e9e9ec; overflow: hidden; }
+.wx-tiles, .wx-layer { position: absolute; inset: 0; }
+.wx-layer img { position: absolute; width: 256px; height: 256px; max-width: none; user-select: none; -webkit-user-drag: none; }
+.wx-frame { opacity: 0; pointer-events: none; }
+.wx-frame.on { opacity: .78; }
+.wx-pin { position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; pointer-events: none; }
+.wx-map-msg {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(86%, 460px); padding: 12px 16px; border-radius: 16px;
+  background: rgba(255, 255, 255, .94); color: #4b5563; font-size: 15px; line-height: 1.35; text-align: center; box-shadow: 0 2px 10px rgba(0, 0, 0, .12);
 }
 
-/* ---- other cities: two columns, a row per two cities (the box is only as tall as its rows) ---- */
-.wx-city-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: 100px;
-  gap: 10px 12px;
+/* ---- full-screen radar (covers the page; "Weather" goes back) ---- */
+.wx-full {
+  position: absolute; inset: 0; z-index: 5; box-sizing: border-box; padding: 4px 0 0;
+  background: #fff; border-radius: 26px; display: flex; flex-direction: column; gap: 12px;
 }
+.wx-full-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.wx-back {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 20px; border: 0; border-radius: 99px;
+  background: var(--os-accent-tint, #fff1ea); color: var(--os-accent-dark, #c2410c); font: inherit; font-size: 18px; font-weight: 700; cursor: pointer;
+}
+.wx-back svg { width: 20px; height: 20px; }
+.wx-full-title { font-size: 28px; font-weight: 800; }
+.wx-full .wx-radar-stamp { font-size: 18px; }
+.wx-dry { margin-left: auto; font-size: 18px; font-weight: 700; padding: 10px 18px; border-radius: 99px; background: #e8f8ee; color: #14532d; }
+.wx-dry.wx-wet { background: #e5f0fd; color: #154a8a; }
+.wx-stage { position: relative; flex: 1 1 auto; min-height: 0; border-radius: 26px; overflow: hidden; background: #e9e9ec; }
+.wx-map-ctl { position: absolute; right: 18px; top: 18px; z-index: 2; display: flex; flex-direction: column; gap: 12px; }
+.wx-btn {
+  width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; background: #fff; color: #1f2937;
+  display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 5px rgba(0, 0, 0, .2);
+}
+.wx-btn svg { width: 24px; height: 24px; }
+.wx-btn:disabled { opacity: .4; cursor: default; }
+.wx-bar {
+  position: absolute; left: 18px; right: 18px; bottom: 18px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px;
+  background: rgba(255, 255, 255, .95); border-radius: 22px; padding: 12px 20px;
+}
+.wx-bar .wx-play { width: 52px; height: 52px; background: #1f2937; color: #fff; box-shadow: none; }
+.wx-scrub { flex: 1 1 280px; min-width: 0; }
+.wx-scrub-labels { display: flex; justify-content: space-between; font-size: 14px; font-weight: 700; color: #6b7280; }
+.wx-range-time { display: block; width: 100%; height: 40px; margin: 0; background: transparent; accent-color: var(--os-accent); cursor: pointer; }
+.wx-legend { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; color: #374151; }
+.wx-legend i { width: 110px; height: 10px; border-radius: 99px; background: linear-gradient(90deg, #bfe3ff, #3b8ee0, #1a4fa0); }
+.wx-full > .wx-credit { margin: 0 0 0 auto; }
+
+/* ---- other cities: one compact row each ---- */
+.wx-city-list { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(0, 54px); gap: 6px; align-content: start; }
 .wx-city {
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) auto;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 14px;
-  padding: 0 16px;
-  border-radius: 16px;
+  gap: 12px;
+  padding: 0 14px;
+  border-radius: 14px;
   background: #f8f9fb;
-  border: 1px solid #eef0f3;
 }
-.wx-city-icon { width: 52px; height: 52px; }
-.wx-city-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.wx-city-name { font-size: 22px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wx-city-icon { width: 34px; height: 34px; }
+.wx-city-text { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.wx-city-name { flex: none; max-width: 70%; font-size: 19px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wx-city-place { font-weight: 500; color: #4b5563; }   /* ", IL" / ", Italy" after the city's name */
-.wx-city-cond { font-size: 17px; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wx-city-temp { font-size: 38px; font-weight: 300; letter-spacing: -.02em; }
+.wx-city-cond { min-width: 0; font-size: 15px; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wx-city-temp { font-size: 26px; font-weight: 700; }
 .wx-city-error .wx-city-cond { color: #e04848; }
-.wx-city { position: relative; }
 
-/* ---- the cities box's header: "Change" opens Settings → Weather, where the list is edited ---- */
-.wx-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-.wx-card-head .wx-card-title { margin: 0; }
+/* ---- "Change" opens Settings → Weather, where the list of cities is edited ---- */
+.wx-cities .wx-card-head { justify-content: space-between; }
 .wx-edit-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
-  padding: 0 18px;
+  min-height: 40px;
+  padding: 0 16px;
   border: 0;
   border-radius: 999px;
   background: var(--os-accent-tint, #fff1ea);
   color: var(--os-accent-dark, #c2410c);
   font: inherit;
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 700;
   cursor: pointer;
 }

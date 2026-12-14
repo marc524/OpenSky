@@ -117,17 +117,31 @@ pick an icon, optionally lock it with a PIN, then **Restart now**. Edit or remov
 
 **The Weather page** (`"weather"` in `pages`; switch it on and move it in Settings → Pages, like any page) always
 uses Open-Meteo, whatever the provider: it needs the hourly forecast, rain chances, wind and sunrise.
+Top: **Now** and the **next 24 hours** as a graph. Across the middle: **Plan around it**. Bottom: **This week**, the
+**rain radar** and **other cities**.
+- **Now** (colored like the sky: sunny, cloudy, rain, snow or night): your town, the temperature, "Cloudy and cold", the day in one sentence ("Warming to 39° around noon. Then
+  dropping fast after midnight. Bring a warm coat if you're out tonight.") and tips: what to wear for the next 12 hours
+  (Warm coat, Jacket, Rain jacket, T-shirt or light layer) and when rain is likely. The words come from
+  `lib/client/weather-copy.js` (from [chelming/OpenSky](https://github.com/chelming/OpenSky)), worked out from the next 24 hours.
+- **Next 24 hours:** the temperature as a curve with Now, High and Low marked, and when rain is likely.
+- **Plan around it:** the rest of today in parts (now to 5 PM, 5 to 9 PM, overnight) and tomorrow: the temperature
+  range, whether it warms, cools or holds steady, and what to wear.
+- **This week:** today and the next 5 days. Each day's bar sits on the week's scale and runs from blue (cold) to red (hot).
+- **Radar:** the last hour of rain and snow from [RainViewer](https://www.rainviewer.com/) over a gray map (Esri), on a
+  loop, your town in the middle. Tap it for the full-screen radar: zoom, pause, drag through the hour; **Weather** goes
+  back. Both are free and need no key. If they can't be reached, the box says so and the rest of the page still works.
 - **Other cities:** Settings → **Weather** → **+ Add a city**: type a name, tap the right place. ▲▼ change the order,
   Remove takes one off (up to 6). The page's **Change** button opens the same place. No restart needed.
   By hand: `"weather": { "cities": ["Portland, OR", "Rome, Italy"] }`. A name may have a US state, a region or a
   country after the comma; the screen shows US cities as "Portland, OR" and others as "Rome, Italy".
 - **The page itself** (all optional; shown at the next refresh, no restart):
   ```json
-  "weather": { "page": { "hours": 12, "days": 8, "sections": ["now", "hourly", "daily", "cities"],
+  "weather": { "page": { "hours": 24, "days": 6, "sections": ["now", "hourly", "plan", "daily", "radar", "cities"],
                          "details": ["feelsLike", "wind", "humidity", "rain", "sunrise", "sunset"], "refreshMinutes": 15 } }
   ```
-  `hours` 4–24, `days` 3–16. `sections`: leave one out and the other in its column fills it (now + hourly on the
-  left, daily + cities on the right). `details`: the small tiles under the temperature; `"uv"` adds the UV index.
+  `hours`: the graph's, 12–24. `days`: This week's, 3–16. `sections`: leave one out and the others in its row share
+  the room (`hourly` is the graph, `plan` Plan around it, `daily` This week); a row with none left goes away.
+  `details`: the small figures in Now; `"uv"` adds the UV index.
 
 ## Header (top bar)
 ```json

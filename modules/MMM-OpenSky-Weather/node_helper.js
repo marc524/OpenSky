@@ -1,9 +1,13 @@
 /* MMM-OpenSky-Weather node helper: fetches the forecast for the Weather page.
  *
- *   WX_PAGE_FETCH {} → WX_PAGE_RESULT {ok, settings, now, hourly, daily, cities, fetchedAt} | {ok:false, settings, error}
+ *   WX_PAGE_FETCH {} → WX_PAGE_RESULT {ok, settings, now, next24, daily, cities, radar, fetchedAt} | {ok:false, settings, error}
+ *     next24: the next 24 hours, {day, hour, temp, id, rain}, for the Now box's words, the graph and "Plan around it"
+ *       (lib/client/weather-copy.js)
+ *     radar: {ok, frames: [{time, url}], base} | {ok:false, error}: RainViewer's last hour of radar pictures and the map's
+ *       tile address (the screen loads the pictures itself). A radar failure never stops the rest of the page.
  *
  * Settings are read from opensky.json on every fetch, so changes apply at the next refresh, no restart:
- *   weather.page     hours, days, sections, details, refreshMinutes (all optional)
+ *   weather.page     hours (the graph, 12–24), days ("This week", 3–16), sections, details, refreshMinutes (all optional)
  *   weather.cities   the "Other cities" (Settings → Weather changes them; lib/weather-cities.js)
  *   location, locale where, units, language/time format
  *
@@ -22,7 +26,11 @@ const { cityList, cityLabel, placeSuffix, geocode } = lib("weather-cities.js");
 
 // (the tests point it at a fake: tools/scenarios/weather.js)
 const FORECAST_URL = process.env.OPENSKY_FORECAST_URL || "https://api.open-meteo.com/v1/forecast";
-const SECTIONS = ["now", "hourly", "daily", "cities"];
+// the rain radar (from chelming/OpenSky, MIT): RainViewer's pictures over a plain gray map
+const RAINVIEWER = () => (process.env.OPENSKY_RADAR_URL || "https://api.rainviewer.com").replace(/\/+$/, "");
+const BASEMAP = () => process.env.OPENSKY_RADAR_BASE || "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}";
+// now · hourly (the 24-hour graph) · plan ("Plan around it") · daily ("This week") · radar · cities
+const SECTIONS = ["now", "hourly", "plan", "daily", "radar", "cities"];
 const DETAILS = ["feelsLike", "wind", "humidity", "rain", "uv", "sunrise", "sunset"];
 
 function loadSettings() {
@@ -43,8 +51,8 @@ function loadSettings() {
       units: locale.units === "metric" ? "metric" : "imperial",
       locale: locale.locale || "en-US",
       timeFormat: locale.timeFormat === 24 ? 24 : 12,
-      hours: int(wp.hours, 4, 24, 12),
-      days: int(wp.days, 3, 16, 8),
+      hours: int(wp.hours, 12, 24, 24),   // the graph's hours
+      days: int(wp.days, 3, 16, 6),       // "This week": today and the days after
       sections: list(wp.sections, SECTIONS, SECTIONS),
       details: list(wp.details, DETAILS, ["feelsLike", "wind", "humidity", "rain", "sunrise", "sunset"]),
       refreshMinutes: int(wp.refreshMinutes, 5, 120, 15),
@@ -82,7 +90,7 @@ function describe(code) {
 
 const round = (v) => (Number.isFinite(v) ? Math.round(v) : null);
 
-async function fetchForecast({ latitude, longitude, units, hours, days }) {
+async function fetchForecast({ latitude, longitude, units, days }) {
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) throw new Error("no location set");
   const imperial = units !== "metric";
   const url = FORECAST_URL +
@@ -104,16 +112,12 @@ async function fetchForecast({ latitude, longitude, units, hours, days }) {
   const thisHour = String(c.time || "").slice(0, 13);
   let start = (h.time || []).findIndex((t) => t.slice(0, 13) >= thisHour);
   if (start < 0) start = 0;
-  const hourly = (h.time || []).slice(start, start + hours).map((t, k) => {
+  // the next 24 hours: the Now box's words, the graph (its first weather.page.hours) and "Plan around it"
+  // (lib/client/weather-copy.js's shape)
+  const next24 = (h.time || []).slice(start, start + 24).map((t, k) => {
     const i = start + k;
-    return {
-      time: t,
-      temp: round(h.temperature_2m[i]),
-      rain: round(h.precipitation_probability[i]),
-      id: wmoToId(h.weather_code[i]),
-      day: h.is_day[i] === 1
-    };
-  });
+    return { day: t.slice(0, 10), hour: Number(t.slice(11, 13)), temp: round(h.temperature_2m[i]), rain: round(h.precipitation_probability[i]), id: wmoToId(h.weather_code[i]) };
+  }).filter((x) => x.temp != null);
 
   const daily = (d.time || []).slice(0, days).map((date, i) => ({
     date,
@@ -142,7 +146,7 @@ async function fetchForecast({ latitude, longitude, units, hours, days }) {
       sunrise: (d.sunrise && d.sunrise[0]) || null,
       sunset: (d.sunset && d.sunset[0]) || null
     },
-    hourly,
+    next24,
     daily,
     units: imperial ? "imperial" : "metric"
   };
@@ -205,6 +209,18 @@ async function fetchCities(cities, units) {
   return places.map(({ label, place, temp, id, day, text, error }) => (error ? { name: label, error } : { name: label, place: place || "", temp, id, day, text }));
 }
 
+async function fetchRadar() {
+  const res = await fetch(`${RAINVIEWER()}/public/weather-maps.json`, { signal: AbortSignal.timeout(TIMEOUT) });
+  if (!res.ok) throw new Error(`the radar answered HTTP ${res.status}`);
+  const j = await res.json();
+  const host = String(j.host || "").replace(/\/+$/, "");
+  const past = (j.radar && j.radar.past) || [];
+  const frames = past.slice(-6).filter((f) => /^\/[\w/.-]+$/.test(String(f.path)) && Number.isFinite(f.time))
+    .map((f) => ({ time: f.time, url: `${host}${f.path}/256/{z}/{x}/{y}/2/1_1.png` }));
+  if (!/^https?:\/\//.test(host) || !frames.length) throw new Error("no radar pictures in the answer");
+  return { frames, base: BASEMAP() };
+}
+
 module.exports = NodeHelper.create({
   async socketNotificationReceived(n, p) {
     if (n === "WX_PAGE_FETCH") return this.sendPage();
@@ -213,11 +229,12 @@ module.exports = NodeHelper.create({
   async sendPage() {
     const { settings, cities } = loadSettings();
     try {
-      const [w, cityWeather] = await Promise.all([
+      const [w, cityWeather, radar] = await Promise.all([
         fetchForecast(settings),
-        settings.sections.includes("cities") ? fetchCities(cities, settings.units) : []
+        settings.sections.includes("cities") ? fetchCities(cities, settings.units) : [],
+        settings.sections.includes("radar") ? fetchRadar().then((r) => ({ ok: true, ...r }), (e) => ({ ok: false, error: e.message })) : null
       ]);
-      this.sendSocketNotification("WX_PAGE_RESULT", { ok: true, settings, ...w, cities: cityWeather, fetchedAt: Date.now() });
+      this.sendSocketNotification("WX_PAGE_RESULT", { ok: true, settings, ...w, cities: cityWeather, radar, fetchedAt: Date.now() });
     } catch (e) {
       this.sendSocketNotification("WX_PAGE_RESULT", { ok: false, settings, error: e.message });
     }
