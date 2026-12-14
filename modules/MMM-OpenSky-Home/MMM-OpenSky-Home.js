@@ -21,7 +21,7 @@
  * Countdowns card (above the lists): the nearest one from opensky.json → countdowns (lib/client/countdowns.js; only those with
  *   home !== false): photo, title, date, days to go; hidden when none is current. Tap one (or "See all") → the Countdowns page.
  *   The list comes from the config at start, then from the node helper (CD_STATE) after any change made on the screen.
- * Verse of the day card (under the countdowns, with verse: {version}; Settings → Home & games): BibleGateway's verse of
+ * Verse of the day card (top right, above dinner, with verse: {version}; Settings → Home & games): BibleGateway's verse of
  *   the day in that Bible version, from the node helper (lib/verse.js; after arthurgarzajr/MMM-DailyBibleVerse, MIT).
  *   Asked at start, every 3 hours and after midnight; hidden until a verse has come. Set as text, never as HTML.
  * Dinner card: "Dinner tonight" from the Meals module (OPENSKY_MEALS); tap a dish → OPENSKY_MEAL_OPEN (its recipe, or on the
@@ -189,9 +189,9 @@ Module.register("MMM-OpenSky-Home", {
       </section>
       </div>
       <div class="hd-right">
+        ${this.config.verse ? `<section class="hd-card hd-verse" aria-label="Verse of the day" hidden></section>` : ""}
         ${this.config.tonight ? `<section class="hd-card hd-tonight" aria-label="Dinner tonight" hidden></section>` : ""}
         <section class="hd-card hd-countdowns" aria-label="Countdowns" hidden></section>
-        ${this.config.verse ? `<section class="hd-card hd-verse" aria-label="Verse of the day" hidden></section>` : ""}
         ${this.photosOn() ? `<section class="hd-photo" aria-label="Family photos">
           <div class="hd-photo-empty">${this.icon("image")}<span class="hd-photo-msg">Photos will appear here</span></div>
         </section>` : ""}
@@ -770,7 +770,7 @@ Module.register("MMM-OpenSky-Home", {
       list: `<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>`,
       image: `<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>`,
       food: `<path d="M5 3v7a2 2 0 0 0 2 2h1v9M10 3v7M7.5 3v6"/><path d="M18 21V3c-2.2 0-4 2.2-4 6v4h4"/>`,
-      book: `<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/>`,
+      book: `<path d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0M3 6v13M12 6v13M21 6v13"/>`,   // (Tabler's book: the Verse of the day)
       stopwatch: `<circle cx="12" cy="13" r="7"/><path d="M14.5 10.5 12 13M17 8l1-1M14 3h-4"/>`,
       left: `<path d="M15 5l-7 7 7 7"/>`, right: `<path d="M9 5l7 7-7 7"/>`, plus: `<path d="M12 5v14M5 12h14"/>`
     }[name];

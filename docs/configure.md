@@ -416,7 +416,7 @@ the phone under Chores; without one anyone can manage) → *+ Add a reminder*. A
 Tap a reminder in Manage to change or remove it. Renaming a person on the phone moves their reminders to the new name.
 
 ## Verse of the day
-A **Verse of the day** card on Home, under the countdown: BibleGateway's verse of the day, in the Bible version you
+A **Verse of the day** card at the top right of Home, above Dinner tonight: BibleGateway's verse of the day, in the Bible version you
 pick. Switch it on in Settings → **Home & games** → *Verse of the day on Home*, and choose the **Bible version** there
 (NIV, ESV, KJV, NKJV, NLT, CSB, NASB, NRSVUE or The Message). In `opensky.json`:
 
