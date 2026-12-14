@@ -123,3 +123,20 @@
    tile — and caught them: the middle of the Home tile couldn't be tapped. */
 .module.MMM-OpenSky-Header,
 .module.MMM-OpenSky-Header > .module-content { pointer-events: none; }
+
+/* Profile circles: the initial on the person's color; dimmed while another person is picked */
+.hb-profiles{ display:flex; gap:10px; pointer-events:auto; }
+.hb-profile{
+  width:44px; height:44px; border-radius:50%; border:3px solid transparent; padding:0;
+  background:var(--hb-pc); color:#fff; font:inherit; font-size:20px; font-weight:800; cursor:pointer;
+}
+.hb-profile-photo{ background-size:cover; background-position:center; background-color:var(--hb-pc); }
+.hb-profiles:has(.hb-profile-on) .hb-profile:not(.hb-profile-on){ opacity:.4; }
+.hb-profile{ position:relative; }
+/* chores left today (the Chores page): a small number over the circle's top right */
+.hb-badge{
+  position:absolute; top:-7px; right:-9px; min-width:22px; height:22px; padding:0 6px; box-sizing:border-box;
+  border-radius:11px; border:2px solid #fff; background:#e04848; color:#fff;
+  font-size:13px; font-weight:800; line-height:18px; text-align:center; pointer-events:none;
+}
+.hb-profile-on{ border-color:#fff; box-shadow:0 0 0 3px var(--hb-pc); }

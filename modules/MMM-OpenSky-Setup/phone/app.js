@@ -51,6 +51,7 @@
     extras: `<svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z"/></svg>`,
     meals: `<svg viewBox="0 0 24 24"><path d="M5 3v7a2 2 0 0 0 2 2h1v9M10 3v7M7.5 3v6"/><path d="M18 21V3c-2.2 0-4 2.2-4 6v4h4"/></svg>`,
     countdowns: `<svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>`,
+    chores: `<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17.5" rx="2.5"/><path d="M9 2.5h6v3H9z"/><path d="M8.5 13l2.5 2.5 4.5-5"/></svg>`,
     plus: `<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>`,
     up: `<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>`,
     down: `<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>`,
@@ -179,6 +180,7 @@
       S = d.settings; secretsSet = new Set(d.secretsSet || []); shown = d.shown || {}; pending = {}; info = d; dirty = false; saved = false;
       for (const k of ["family", "locale", "location", "weather", "header", "calendar", "lists", "photos", "pickup", "wordgame", "embeds"]) if (!S[k] || typeof S[k] !== "object") S[k] = {};
       if (!Array.isArray(S.pages)) S.pages = ["home", "calendar", "lists", "timer"];
+      if (!Array.isArray(S.profiles)) S.profiles = [];
       if (!Array.isArray(S.calendar.sources)) S.calendar.sources = [];
       if (!Array.isArray(S.lists.lists)) S.lists.lists = [];
       render();
@@ -190,8 +192,8 @@
     $app.innerHTML = "";
     $app.append(
       el("header", { class: "top" }, el("div", { class: "brand" }, el("img", { class: "brand-icon sm", src: "icon.png", alt: "" }), el("div", {}, el("b", {}, "OpenSky"), el("small", {}, S.family.name || "Setup")))),
-      el("nav", { class: "jump" }, ...[["family", "Family"], ["calendars", "Calendars"], ["lists", "Lists"], ["meals", "Meals"], ["countdowns", "Countdowns"], ["photos", "Photos"], ["pages", "Pages"], ["web", "Web pages"], ["extras", "Extras"], ["backup", "Backup"]].map(([id, t]) => el("a", { href: `#${id}` }, t))),
-      familyCard(), calendarsCard(), listsCard(), mealsCard(), countdownsCard(), photosCard(), pagesCard(), webCard(), extrasCard(), backupCard(),
+      el("nav", { class: "jump" }, ...[["family", "Family"], ["calendars", "Calendars"], ["lists", "Lists"], ["meals", "Meals"], ["countdowns", "Countdowns"], ["chores", "Chores"], ["photos", "Photos"], ["pages", "Pages"], ["web", "Web pages"], ["extras", "Extras"], ["backup", "Backup"]].map(([id, t]) => el("a", { href: `#${id}` }, t))),
+      familyCard(), calendarsCard(), listsCard(), mealsCard(), countdownsCard(), choresCard(), photosCard(), pagesCard(), webCard(), extrasCard(), backupCard(),
       el("p", { class: "fine end" }, "Changes reach the screen when you tap Finish."),
       el("div", { class: "bar" }));
     renderBar();
@@ -265,6 +267,7 @@
     drawPlace();
     return section("family", "family", "Your family", "Shown at the top of the screen",
       field("Family name", text(S.family.name, (v) => { S.family.name = v; change(); }, { placeholder: "e.g. The Smiths", maxlength: "40" })),
+      peopleCard(),
       el("div", { class: "field" }, el("span", { class: "label" }, "Town (for the weather)"), place),
       el("div", { class: "two" },
         field("Temperature", seg([["imperial", "°F"], ["metric", "°C"]], S.locale.units || "imperial", (v) => { S.locale.units = v; change(); })),
@@ -272,10 +275,108 @@
       field("Week starts on", seg([[0, "Sunday"], [1, "Monday"]], S.locale.firstDayOfWeek === 1 ? 1 : 0, (v) => { S.locale.firstDayOfWeek = v; change(); })));
   }
 
+  /* ---------------- people (profiles): name + color; calendars and lists link to them by name ---------------- */
+  const linked = (x) => (Array.isArray(x.profiles) ? x.profiles : []);
+  const countFor = (name) => [S.calendar.sources.filter((c) => linked(c).includes(name)).length, S.lists.lists.filter((l) => linked(l).includes(name)).length];
+  const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  // "Who is it for?": one round button per person (initial on their color); several can be on. Nothing shown until there are people.
+  function whoField(selected, onchange) {
+    if (!S.profiles.length) return document.createDocumentFragment();
+    const on = new Set(selected), box = el("div", { class: "people-pick" });
+    S.profiles.forEach((p) => {
+      const b = el("button", { type: "button", class: `person${on.has(p.name) ? " on" : ""}`, "aria-label": p.name, "aria-pressed": String(on.has(p.name)), onclick: () => {
+        if (on.has(p.name)) on.delete(p.name); else on.add(p.name);
+        b.classList.toggle("on", on.has(p.name)); b.setAttribute("aria-pressed", String(on.has(p.name)));
+        onchange(S.profiles.map((q) => q.name).filter((n) => on.has(n)));
+      } }, el("span", { class: "initial", style: `--c:${hex(p.color || "blue")}` }, Array.from(p.name)[0].toUpperCase()), p.name);
+      box.append(b);
+    });
+    return el("div", { class: "field" }, el("span", { class: "label" }, "Who is it for?"), box, el("span", { class: "hint" }, "Tapping a person's circle at the top of the screen shows only their calendars and lists."));
+  }
+  function whoColor(st) {
+    const syncBox = el("div"), colorBox = el("div");
+    const onePerson = () => (st.who.length === 1 ? S.profiles.find((q) => q.name === st.who[0]) : null);
+    const drawColor = () => colorBox.replaceChildren(...(st.sync && onePerson() ? [] : [colorField(st.color, (v) => { st.color = v; })]));
+    const drawSync = () => {
+      const p = onePerson();
+      syncBox.replaceChildren(...(p ? [el("div", { class: "line top" }, el("span", {}, el("b", {}, `Use ${p.name}'s color`), el("small", {}, "The calendar's color follows theirs")),
+        toggle(st.sync, (v) => { st.sync = v; drawColor(); }, `Use ${p.name}'s color`))]
+        : S.profiles.length ? [el("p", { class: "hint" }, "Choose one person to use their color for this calendar.")] : []));
+      drawColor();
+    };
+    drawSync();
+    return el("div", {}, whoField(st.who, (n) => { st.who = n; drawSync(); }), syncBox, colorBox);
+  }
+  const setLinks = (x, names) => { if (names.length) x.profiles = names; else delete x.profiles; };
+
+  function peopleCard() {
+    const rows = el("div", { class: "rows" });
+    S.profiles.forEach((p, i) => { const [c, l] = countFor(p.name); rows.append(row(hex(p.color || "blue"), p.name, `${plural(c, "calendar")} · ${plural(l, "list")}`, () => editPerson(i))); });
+    if (!S.profiles.length) rows.append(el("p", { class: "empty" }, "No one yet."));
+    return el("div", { class: "field", id: "people" }, el("span", { class: "label" }, "People"),
+      el("span", { class: "hint" }, "A circle for each person at the top of the screen; tap it to see just their calendars and lists."),
+      rows, el("button", { type: "button", class: "add", onclick: addPerson }, icon("plus"), "Add a person"),
+      S.profiles.length ? el("span", { class: "hint" }, "Choose who each calendar and list is for when you add or change it below.") : null);
+  }
+
+  // A person's photo: chosen on the phone, cropped to a square and shrunk to 128px so it stays small in opensky.json
+  function photoField(current, onchange) {
+    let photo = current || "";
+    const prev = el("span", { class: "photo-prev" }), msg = el("span", { class: "hint" });
+    const paint = () => { prev.style.backgroundImage = photo ? `url("${photo}")` : ""; rm.hidden = !photo; };
+    const file = el("input", { type: "file", accept: "image/*", class: "hidden-file", onchange: async (e) => {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!f) return;
+      try {
+        const bmp = await createImageBitmap(f), side = Math.min(bmp.width, bmp.height), c = document.createElement("canvas");
+        c.width = c.height = 128;
+        c.getContext("2d").drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 128, 128);
+        photo = c.toDataURL("image/jpeg", 0.85); msg.textContent = ""; onchange(photo); paint();
+      } catch (x) { msg.textContent = "That file isn't a picture this phone can read."; }
+    } });
+    const rm = el("button", { type: "button", class: "btn", onclick: () => { photo = ""; onchange(""); paint(); } }, "Remove photo");
+    paint();
+    return el("div", { class: "field" }, el("span", { class: "label" }, "Photo"),
+      el("div", { class: "photo-row" }, prev, el("button", { type: "button", class: "btn", onclick: () => file.click() }, "Choose a photo"), rm, file), msg);
+  }
+
+  function addPerson() {
+    const d = { name: "", color: COLORS[S.profiles.length % COLORS.length], photo: "" };
+    const err = el("p", { class: "err" });
+    sheet("Add a person", (b) => b.append(field("Name", text("", (v) => { d.name = v.trim(); }, { placeholder: "e.g. Mom, Zoe", maxlength: "20" })), colorField(d.color, (c) => { d.color = c; }), photoField("", (v) => { d.photo = v; }), err),
+      [["Cancel", "", () => {}], ["Add", "primary", () => {
+        const bad = nameOk(d.name, S.profiles.map((p) => p.name));
+        if (bad) { err.textContent = bad; return false; }
+        S.profiles.push(d.photo ? { name: d.name, color: d.color, photo: d.photo } : { name: d.name, color: d.color }); change(); render();
+      }]]);
+  }
+
+  function editPerson(i) {
+    const p = S.profiles[i], was = p.name;
+    let name = p.name, color = p.color || "blue", photo = p.photo || "";
+    const err = el("p", { class: "err" });
+    sheet(p.name, (b) => b.append(field("Name", text(p.name, (v) => { name = v.trim(); }, { maxlength: "20" })), colorField(color, (c) => { color = c; }), photoField(photo, (v) => { photo = v; }), err),
+      [["Remove", "danger", () => {   // their calendars and lists stay; they just aren't linked to this person any more
+        S.profiles.splice(i, 1);
+        [...S.calendar.sources, ...S.lists.lists].forEach((x) => { setLinks(x, linked(x).filter((n) => n !== was)); if (linked(x).length !== 1) delete x.colorFromProfile; });
+        change(); render();
+      }], ["Done", "primary", () => {
+        const bad = nameOk(name, S.profiles.filter((_, j) => j !== i).map((q) => q.name));
+        if (bad) { err.textContent = bad; return false; }
+        p.name = name; p.color = color;
+        if (photo) p.photo = photo; else delete p.photo;
+        if (name !== was) [...S.calendar.sources, ...S.lists.lists].forEach((x) => setLinks(x, linked(x).map((n) => (n === was ? name : n))));
+        change(); render();
+      }]]);
+  }
+
+  const shownColor = (c) => { const p = c.colorFromProfile && linked(c).length === 1 ? S.profiles.find((q) => q.name === linked(c)[0]) : null; return (p && p.color) || c.color; };
+
   function calendarsCard() {
     const cal = S.calendar, list = el("div", { class: "rows" });
     const kind = (c) => c.type === "local" ? "On this screen · add & edit on the screen" : c.type === "caldav" ? "iCloud / CalDAV · add & edit" : c.type === "google" ? `Google${c.readOnly ? " · view only" : " · add & edit"}` : "Calendar link · read-only";
-    cal.sources.forEach((c, i) => list.append(row(hex(c.color || "blue"), c.name, kind(c), () => editCalendar(i))));
+    cal.sources.forEach((c, i) => list.append(row(hex(shownColor(c) || "blue"), c.name, kind(c), () => editCalendar(i))));
     if (!cal.sources.length) list.append(el("p", { class: "empty" }, "No calendars yet."));
     return section("calendars", "calendar", "Calendars", "Each with its own color",
       list,
@@ -292,8 +393,9 @@
   }
 
   function addCalendar() {
-    const d = { kind: "link", name: "", color: COLORS[S.calendar.sources.length % COLORS.length], link: "", server: "icloud", url: "", user: "", pass: "", remote: "",
+    const d = { kind: "link", name: "", link: "", server: "icloud", url: "", user: "", pass: "", remote: "",
       g: null, gcals: null, gcal: "", gurl: "", cid: "", csec: "", gaddr: "", gbusy: false, gerr: "" };
+    d.st = { color: COLORS[S.calendar.sources.length % COLORS.length], who: [], sync: false };
     const err = el("p", { class: "err" });
     sheet("Add a calendar", (b) => {
       const parts = el("div");
@@ -302,7 +404,7 @@
           ...(d.kind === "google" ? [googleBox()] : []),
           ...(d.kind !== "google" || d.gcals ? [
             field("Name", text(d.name, (v) => { d.name = v.trim(); d.named = true; }, { placeholder: d.kind === "local" ? "e.g. Family" : "e.g. Mom, School, Soccer" })),
-            colorField(d.color, (c) => { d.color = c; })] : []),
+            whoColor(d.st)] : []),
           ...(d.kind === "link" ? [
             field("Calendar link", el("textarea", { class: "input", rows: "3", placeholder: "https://… or webcal://…", oninput: (e) => { d.link = e.target.value.trim(); } }), "Kept private on the Pi."),
             el("details", { class: "help" }, el("summary", {}, "Where do I find the link?"),
@@ -369,7 +471,9 @@
         (d.kind === "google" && !d.gcal ? "Sign in to Google and pick a calendar first" : null) ||
         (d.kind === "caldav" && d.server === "other" && !/^https?:\/\//.test(d.url) ? "Please add the server address" : null);
       if (bad) { err.textContent = bad; return false; }
-      const src = { name: d.name, color: d.color };
+      const src = { name: d.name, color: d.st.color };
+      setLinks(src, d.st.who);
+      if (d.st.sync && d.st.who.length === 1) src.colorFromProfile = true;
       if (d.kind === "local") src.type = "local";
       if (d.kind === "google") { src.type = "google"; src.calendarId = d.gcal; const c = (d.gcals || []).find((x) => x.id === d.gcal); if (c && !c.canEdit) src.readOnly = true; }
       if (d.kind === "caldav") {
@@ -385,9 +489,9 @@
 
   function editCalendar(i) {
     const c = S.calendar.sources[i];
-    let color = c.color || "blue";
+    const st = { color: c.color || "blue", who: linked(c), sync: !!c.colorFromProfile };
     sheet(c.name, (b) => {
-      b.append(colorField(color, (v) => { color = v; }));
+      b.append(whoColor(st));
       if (c.type !== "local" && c.type !== "caldav" && c.type !== "google") b.append(field("Replace the link", el("textarea", { class: "input", rows: "2", placeholder: isSet(`calendar.sources.${c.name}`) ? "Saved ✓ — paste a new link to replace it" : "https://… or webcal://…", oninput: (e) => { if (e.target.value.trim()) pending[`calendar.sources.${c.name}`] = e.target.value.trim(); } })));
       if (c.type === "caldav") b.append(field("New password", el("input", { type: "password", class: "input", placeholder: "Saved ✓ — type to replace", oninput: (e) => { if (e.target.value.trim()) pending[`calendar.caldav.${c.name}`] = { password: e.target.value.trim() }; } })));
       if (c.type === "local") b.append(el("p", { class: "hint" }, "Removing it here takes it off the screen. Its events stay saved on the Pi."));
@@ -396,7 +500,7 @@
       if (isSet(`calendar.sources.${c.name}`)) pending[`calendar.sources.${c.name}`] = null;
       if (isSet(`calendar.caldav.${c.name}`)) pending[`calendar.caldav.${c.name}`] = null;
       change(); render();
-    }], ["Done", "primary", () => { c.color = color; change(); render(); }]]);
+    }], ["Done", "primary", () => { c.color = st.color; setLinks(c, st.who); if (st.sync && st.who.length === 1) c.colorFromProfile = true; else delete c.colorFromProfile; change(); render(); }]]);
   }
 
   function listsCard() {
@@ -414,7 +518,7 @@
   }
 
   function addList() {
-    const d = { name: "", color: COLORS[(S.lists.lists.length + 3) % COLORS.length], provider: "local", project: "", entity: "", mlist: "" };
+    const d = { name: "", color: COLORS[(S.lists.lists.length + 3) % COLORS.length], who: [], provider: "local", project: "", entity: "", mlist: "" };
     const err = el("p", { class: "err" });
     sheet("Add a list", (b) => {
       const extra = el("div");
@@ -424,7 +528,7 @@
         : [el("p", { class: "hint" }, "Kept on the Pi — no account needed.")]));
       const nameBox = text("", (v) => { d.name = v.trim(); }, { placeholder: "e.g. Groceries" });
       b.append(field("Name", nameBox),
-        colorField(d.color, (c) => { d.color = c; }),
+        colorField(d.color, (c) => { d.color = c; }), whoField(d.who, (n) => { d.who = n; }),
         field("Kept in", seg([["local", "This screen"], ["todoist", "Todoist"], ["homeassistant", "Home Assistant"], ["mealie", "Mealie"]], d.provider, (v) => { d.provider = v; draw(); })), extra, err);
       draw();
     }, [["Cancel", "", () => {}], ["Add", "primary", () => {
@@ -432,6 +536,7 @@
         (d.provider === "mealie" && !d.mlist ? "Connect to Mealie and choose a shopping list" : null);
       if (bad) { err.textContent = bad; return false; }
       const l = { name: d.name, color: d.color };
+      setLinks(l, d.who);
       if (d.provider === "todoist") { l.provider = "todoist"; if (d.project && d.project !== d.name) l.project = d.project; }
       if (d.provider === "homeassistant") { l.provider = "homeassistant"; l.entity = d.entity; }
       if (d.provider === "mealie") { const x = d.mlists.find((y) => y.id === d.mlist); l.provider = "mealie"; l.shoppingList = x.name; l.shoppingListId = x.id; }
@@ -443,11 +548,11 @@
 
   function editList(i) {
     const l = S.lists.lists[i];
-    let color = l.color || "blue";
+    let color = l.color || "blue", who = linked(l);
     sheet(l.name, (b) => {
-      b.append(colorField(color, (v) => { color = v; }));
+      b.append(colorField(color, (v) => { color = v; }), whoField(who, (n) => { who = n; }));
       if (l.provider !== "todoist" && l.provider !== "mealie") b.append(el("p", { class: "hint" }, "Removing the list takes it off the screen; its items stay saved on the Pi."));
-    }, [["Remove", "danger", () => { S.lists.lists.splice(i, 1); change(); render(); }], ["Done", "primary", () => { l.color = color; change(); render(); }]]);
+    }, [["Remove", "danger", () => { S.lists.lists.splice(i, 1); change(); render(); }], ["Done", "primary", () => { l.color = color; setLinks(l, who); change(); render(); }]]);
   }
 
   // Upload to / delete from the Pi's photo folder (the folder as last saved)
@@ -580,6 +685,31 @@
   const newId = () => "c" + Math.random().toString(36).slice(2, 10).padEnd(7, "0");
   const prettyDate = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ""); return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : ""; };
   const KEEP = [[0, "The day after"], [1, "2 days after"], [3, "4 days after"], [7, "A week after"], [30, "A month after"]];
+  // Chores: the Chores page shows a card per person (People, above) with today's chores, streaks and points. The chores
+  // themselves are added on the screen (Chores → Manage), behind this parent PIN (secrets.json → chores.pin; it stays on the Pi).
+  function choresCard() {
+    const hasPage = S.pages.includes("chores"), people = (S.profiles || []).length, pinSet = isSet("chores.pin");
+    let typed = "";
+    const pinBox = el("input", { type: "password", class: "input", inputmode: "numeric", maxlength: "8", autocomplete: "off",
+      placeholder: pinSet ? "Saved ✓ — type to replace" : "4–8 digits",
+      oninput: (e) => {
+        typed = e.target.value.replace(/\D/g, ""); e.target.value = typed;
+        if (/^\d{4,8}$/.test(typed)) setSecret("chores.pin", typed); else if ("chores.pin" in pending && pending["chores.pin"] !== null) { delete pending["chores.pin"]; change(); }
+      } });
+    const body = [
+      people ? null : el("p", { class: "hint" }, "Add your family under People first: chores are given to a person."),
+      el("div", { class: "line" }, el("span", {}, el("b", {}, "Chores page"), el("small", {}, "A card per person: today's chores, streaks and points")), toggle(hasPage, (v) => {
+        if (v && !S.pages.includes("chores")) { const at = S.pages.indexOf("lists"); S.pages.splice(at >= 0 ? at + 1 : S.pages.length, 0, "chores"); }
+        else if (!v && S.pages.length > 1) S.pages.splice(S.pages.indexOf("chores"), 1);
+        change(); render();
+      }, "Chores page")),
+      field("Parent PIN", pinBox, pinSet ? "Needed on the screen to add, change or remove chores and to give or take away points. Ticking chores off needs no PIN."
+        : "Without one, anyone at the screen can add and change chores. Ticking chores off never needs a PIN.")
+    ];
+    if (pinSet) body.push(el("button", { type: "button", class: "btn block", onclick: () => { setSecret("chores.pin", null); render(); } }, "Remove the PIN"));
+    return section("chores", "chores", "Chores", "Who does what, with streaks and points", ...body.filter(Boolean));
+  }
+
   function countdownsCard() {
     if (!S.countdowns || typeof S.countdowns !== "object" || Array.isArray(S.countdowns)) S.countdowns = {};
     const CD = S.countdowns;
@@ -741,7 +871,7 @@
   }
 
   function pagesCard() {
-    const names = { home: "Home", calendar: "Calendar", lists: "Lists", countdowns: "Countdowns", ...(S.meals && ["mealie", "local", "both"].includes(S.meals.provider) ? { meals: "Meals" } : {}), wordgame: "Word Game", weather: "Weather", timer: "Timer", music: "Music" };
+    const names = { home: "Home", calendar: "Calendar", lists: "Lists", countdowns: "Countdowns", chores: "Chores", ...(S.meals && ["mealie", "local", "both"].includes(S.meals.provider) ? { meals: "Meals" } : {}), wordgame: "Word Game", weather: "Weather", timer: "Timer", music: "Music" };
     for (const [k, e] of Object.entries(S.embeds)) names[k] = (e && e.title) || k;
     const all = [...S.pages.filter((p) => names[p]), ...Object.keys(names).filter((k) => !S.pages.includes(k))];
     const box = el("div", { class: "rows" });
@@ -793,7 +923,7 @@
       err), [["Cancel", "", () => {}], ["Add", "primary", () => {
       let key = d.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "web";
       if (/^[^a-z]/.test(key)) key = `web-${key}`;
-      const reserved = ["home", "calendar", "lists", "countdowns", "meals", "wordgame", "weather", "timer", "music", "settings"];
+      const reserved = ["home", "calendar", "lists", "countdowns", "chores", "meals", "wordgame", "weather", "timer", "music", "settings"];
       while (S.embeds[key] || reserved.includes(key)) key += "-2";
       const bad = !d.title ? "Please give it a label" : !/^https?:\/\/\S+$/i.test(d.url) ? "The address starts with http:// or https://" : d.pin && !/^\d{4,8}$/.test(d.pin) ? "A PIN is 4 to 8 digits" : null;
       if (bad) { err.textContent = bad; return false; }

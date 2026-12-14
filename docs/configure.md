@@ -72,7 +72,8 @@ These are the buttons on the left, in this order. The first one is where the scr
 | `lists` | every list side by side, each one scrolls (Home shows the first three) |
 | `meals` | the week's meals, a day per box; plan meals with + (needs a meal plan: [Meals](#meals)) |
 | `countdowns` | every countdown large, with its photo; add or remove them right there ([Countdowns](#countdowns)) |
-| `wordgame` | a daily five-letter word puzzle for the whole family (one shared board a day, family stats) |
+| `chores` | a card per person with today's chores, streaks and points (see [Chores](#chores)) |
+| `wordgame` | a daily five-letter word puzzle (one shared board a day; with [People](#people-who-a-calendar-or-list-belongs-to), a board and stats for each person) |
 | `weather` | the full forecast: now, the next 24 hours, plan around it, this week, rain radar and up to 6 other cities ([Weather](#weather)) |
 | `timer` | kitchen timers with a chime |
 | `music` | **add-on**: what's playing on the screen's speakers, with play / pause / skip and the volume — see [music.md](music.md) |
@@ -91,6 +92,9 @@ the strip as before, with Sleep and Settings at the bottom. (From [chelming/Open
 (fetched by the Pi). If NYT can't be reached, OpenSky's own word for the day is used (the page says so) and NYT is
 tried again until someone guesses. For OpenSky's own words only: `"wordgame": { "source": "opensky" }`.
 A word you know is real but isn't accepted? Add it: `"wordgame": { "extraWords": ["emoji"] }`.
+With [People](#people-who-a-calendar-or-list-belongs-to) set up, the page first asks *Who's playing?*: everyone has their
+own board and their own stats (wordgame.json → `players`). *Switch player* changes person; the screen forgets who was
+playing when it goes back to Home on its own. (From chelming/OpenSky, MIT.)
 
 ## Web pages on the screen (Smart Home, cameras…)
 Any web page can be a page of its own — a Home Assistant dashboard, a camera, a school portal, a recipe site.
@@ -167,6 +171,38 @@ Top: **Now** and the **next 24 hours** as a graph. Across the middle: **Plan aro
 - `sports`: on game day, a pill shows your team's game, time and channel, then the live score.
   - Leagues: `nfl`, `college-football`, `nba`, `wnba`, `mens-college-basketball`, `mlb`, `nhl`, `mls`, `nwsl`, `epl`.
   - `team` is the short code shown on scoreboards (`NE`, `BOS`, `LAL`…). Leave it `""` for no sports pill.
+
+## People (who a calendar or list belongs to)
+Add the people in your family and say whom each calendar and list is for. Each person shows in the top bar as a circle
+with their initial, in their color; tap a circle to show only that person's calendars, lists and chores. People also get
+their own [chores](#chores) (the small red number on a circle is how many they still have to do today) and their own
+word game board. (People, the circles and per-person calendars, lists and word game come from chelming/OpenSky, MIT.)
+
+**On the phone:** Settings → Set up from your phone → **Your family** → **People** → *Add a person* (a name and a color). Then, in
+**Calendars** and **Lists**, tap a calendar or list (or add one) and choose **Who is it for?**.
+- A person can have any number of calendars and lists, and a calendar or list can be for several people
+  (a Family calendar, birthdays…): tap all of them.
+- **Use the person's color:** a calendar that is for exactly one person can take that person's color. Open the calendar
+  on the phone, choose who it's for, and turn on *Use <name>'s color*; the calendar then follows their color if you
+  change it later. A calendar for several people keeps its own color. By hand: `"colorFromProfile": true` on the
+  calendar source.
+- A person can have a **photo**: in the add/edit sheet choose "Choose a photo". It is cropped square and shrunk on the
+  phone, and the circle shows it instead of the initial.
+- Renaming a person updates everything linked to them; removing a person keeps their calendars and lists, they just
+  aren't linked to anyone any more.
+- Tapping a circle filters the **calendar page, Home and the lists** to that person. One person at a time: tapping
+  another circle switches to them, and tapping the picked person again shows everyone. An event on several of a
+  person's calendars appears once.
+- While someone is picked, a calendar or list that is for nobody is hidden (the Holidays calendar always stays).
+  The countdown in the top bar follows the filter too.
+- The filter is per screen and resets when the screen reloads.
+
+What the phone page writes (you never need to edit this by hand):
+```json
+"profiles": [ { "name": "Mom", "color": "pink", "photo": "data:image/jpeg;base64,..." }, { "name": "Zoe", "color": "#3b82f6" } ],
+"calendar": { "sources": [ { "name": "Family", "type": "local", "profiles": ["Mom", "Zoe"] } ] },
+"lists": { "lists": [ { "name": "Chores", "profiles": ["Zoe"] } ] }
+```
 
 ## Calendars
 OpenSky can show any number of calendars, each with its own color. Some can also be **added to and edited from the screen**.
@@ -304,6 +340,34 @@ hides after `keepDays`; one marked "every year" counts to its next date instead.
 
 `id` is 4–24 lowercase letters and digits; `color` is a color name from the calendar palette or `#rrggbb`; `keepDays`
 is 0–365; at most 24. Photos are kept in `config/countdown-photos/` (named after the id).
+
+## Chores
+A **Chores** page with a card per person: today's chores, *2 of 5 done*, their **streak** (days in a row with
+everything done) and their **points** (all time, and this week). Tap a chore to tick it off, tap again to undo. The
+top bar's circles show how many chores each person still has today. Everything is kept on the Pi (`chores.json` next
+to `opensky.json`, part of backups); nothing goes to another service.
+
+**Turning it on:** add your family under [People](#people-who-a-calendar-or-list-belongs-to) first, then on the phone:
+**Chores** → *Chores page* on, and set a **Parent PIN** (4–8 digits).
+
+**Adding chores** happens on the screen: Chores → **Manage** → the parent PIN → *+ Add a chore*. A chore has:
+- **Who does it:** one or more people. With two or more, **Take turns** gives it to one person each time, in the
+  order you tapped them (the small numbers); without it, every one of them does it.
+- **How often:** *Every day*; *Some days* (pick the weekdays); *Once a week* (any day that week; the week starts on
+  your first day of the week); or *Once* on a date. A one-off that isn't done on its day stays on the list, marked
+  *Late*, until it is.
+- **Points:** 0–100 (default 1).
+
+In Manage, tap a chore to change or remove it, and **Add or take away** points for a person (a reward, a payout:
+take points away when they're spent). Points already earned stay when a chore is changed or removed.
+
+- **Streak:** a day counts when everything that person had that day was done (every-day, some-days and one-off chores;
+  weekly chores don't count, they have the whole week). Days with nothing for them are skipped; today only breaks the
+  streak once it's over.
+- **The parent PIN** is checked on the Pi and never sent to the screen. Ticking chores off needs no PIN. After 5 wrong
+  tries the pad waits 30 seconds. Manage locks again on *Done*, when you leave the page and when the screen goes idle.
+  Without a PIN anyone can manage (the page says so).
+- Renaming a person on the phone doesn't move their chores yet: give the chores to the new name in Manage.
 
 ## Photos
 ```json

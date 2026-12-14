@@ -46,6 +46,7 @@ const PAGE_INFO = {
   calendar: { label: "Calendar" },
   lists: { label: "Lists" },
   countdowns: { label: "Countdowns", icon: "countdowns" },
+  chores: { label: "Chores", icon: "chores" },
   meals: { label: "Meals", icon: "food" },
   smarthome: { label: "Smart Home" },
   wordgame: { label: "Word Game" },
@@ -104,13 +105,32 @@ const mealTypes = (() => {
 })();
 const mealList = mealsMealie && mealSettings.addToList && /^[0-9a-f-]{8,64}$/i.test(String(mealSettings.addToList.id || ""))
   ? { id: String(mealSettings.addToList.id), name: String(mealSettings.addToList.name || "the shopping list").slice(0, 40) } : null;
+// Profiles (family members): name + color. Calendars and lists link to them by name ("profiles": ["Mom", "Family"]);
+// the top bar shows one circle per profile and tapping it filters the calendars and lists.
+const profiles = (Array.isArray(s.profiles) ? s.profiles : []).filter((p) => p && String(p.name || "").trim())
+  .map((p) => ({ name: String(p.name).trim(), color: p.color || null, ...(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]{1,60000}$/.test(p.photo || "") ? { photo: p.photo } : {}) }))
+  .filter((p, i, all) => all.findIndex((q) => q.name.toLowerCase() === p.name.toLowerCase()) === i);
+const linkedProfiles = (v) => {   // a calendar's / list's profile names → the matching profile names (any case), no repeats
+  const names = (Array.isArray(v) ? v : []).map((n) => profiles.find((p) => p.name.toLowerCase() === String(n).trim().toLowerCase())).filter(Boolean).map((p) => p.name);
+  return [...new Set(names)];
+};
 
 // Calendar sources (a module with no screen of its own; any page can use the events)
 const cal = s.calendar || {};
+// "colorFromProfile": a calendar for exactly one person takes that person's color (and follows it when it changes)
+const profileColor = (c) => {
+  const ps = c.colorFromProfile ? linkedProfiles(c.profiles) : [];
+  const p = ps.length === 1 ? profiles.find((q) => q.name === ps[0]) : null;
+  return p && p.color ? p.color : null;
+};
 const calendarSources = (Array.isArray(cal.sources) ? cal.sources : []).filter((c) => c && c.name)
   .filter((c) => c.name !== "Pickup" && c.name !== "Holidays" && !(mealsOn && (c.name === "Meals" || c.name === "Meals (Mealie)")))   // (names OpenSky uses itself)
-  .map((c) => ({ name: String(c.name), type: ["local", "caldav", "google"].includes(c.type) ? c.type : "link", url: c.url || null, color: c.color || null, fetchMinutes: c.fetchMinutes || 5,
+  .map((c) => ({ name: String(c.name), type: ["local", "caldav", "google"].includes(c.type) ? c.type : "link", url: c.url || null, color: profileColor(c) || c.color || null, fetchMinutes: c.fetchMinutes || 5,
+    profiles: linkedProfiles(c.profiles),
     ...(c.type === "google" ? { calendarId: String(c.calendarId || "primary"), readOnly: !!c.readOnly } : {}) }));
+// calendar.colors.calendars (a color per calendar name) wins over a source's own color, so a synced color goes in there too
+const syncedColors = Object.fromEntries((Array.isArray(cal.sources) ? cal.sources : []).filter((c) => c && c.name && profileColor(c)).map((c) => [String(c.name), profileColor(c)]));
+const eventColors = Object.keys(syncedColors).length ? { ...(cal.colors || {}), calendars: { ...((cal.colors || {}).calendars || {}), ...syncedColors } } : (cal.colors || null);
 // CalDAV calendars are read through OpenSky's calendar service on this Pi (the account stays in secrets.json)
 const servicePort = (cal.service && cal.service.port) || 5747;
 calendarSources.filter((c) => c.type === "caldav").forEach((c) => { c.url = `http://127.0.0.1:${servicePort}/${encodeURIComponent(c.name)}/calendar.ics`; });
@@ -127,7 +147,7 @@ if (mealsOn && mealSettings.calendar) {
 // Lists (groceries, to-dos…): on-device by default; Todoist with a token in secrets.json
 const listSettings = s.lists || {};
 const familyLists = (Array.isArray(listSettings.lists) ? listSettings.lists : []).filter((l) => l && l.name)
-  .map((l) => ({ name: String(l.name), color: l.color || null, provider: ["todoist", "homeassistant", "mealie"].includes(l.provider) ? l.provider : "local",
+  .map((l) => ({ name: String(l.name), color: l.color || null, profiles: linkedProfiles(l.profiles), provider: ["todoist", "homeassistant", "mealie"].includes(l.provider) ? l.provider : "local",
     ...(l.project ? { project: String(l.project) } : {}), ...(l.projectId ? { projectId: String(l.projectId) } : {}),
     ...(l.shoppingList ? { shoppingList: String(l.shoppingList) } : {}), ...(l.shoppingListId ? { shoppingListId: String(l.shoppingListId) } : {}),
     ...(l.entity ? { entity: String(l.entity) } : {}) }));
@@ -177,7 +197,7 @@ const PAGES = {
     {
       module: "MMM-OpenSky-Calendar",
       position: "fullscreen_above",
-      config: { instanceId: "OPENSKY", canAddEvents, eventColors: (s.calendar && s.calendar.colors) || null }
+      config: { instanceId: "OPENSKY", canAddEvents, eventColors }
     }
   ],
   home: () => [{
@@ -190,7 +210,7 @@ const PAGES = {
       tonight: mealsOn && mealSettings.home !== false && mealTypes.includes("dinner"),
       canAddEvents,
       maxEventsPerDay: 4,
-      eventColors: (s.calendar && s.calendar.colors) || null,
+      eventColors,
       photos: {
         enabled: !(s.photos && s.photos.enabled === false),
         provider: (s.photos && s.photos.provider) || "folder",
@@ -217,7 +237,8 @@ const PAGES = {
     position: "fullscreen_above",
     config: {
       source: (s.wordgame && s.wordgame.source === "opensky") ? "opensky" : "nyt",
-      extraWords: (s.wordgame && Array.isArray(s.wordgame.extraWords)) ? s.wordgame.extraWords : []
+      extraWords: (s.wordgame && Array.isArray(s.wordgame.extraWords)) ? s.wordgame.extraWords : [],
+      people: profiles   // each person plays their own board; none configured = one shared family board
     }
   }],
   meals: () => [{
@@ -229,6 +250,13 @@ const PAGES = {
     module: "MMM-OpenSky-CountdownsPage",
     position: "fullscreen_above",
     config: { items: countdowns.items, keepDays: countdowns.keepDays, firstDayOfWeek: locale.firstDayOfWeek === 1 ? 1 : 0 }
+  }],
+  // a card per person (opensky.json → profiles) with today's chores, streaks and points; the chores themselves are in
+  // chores.json (lib/chores.js), changed on the screen behind the parent PIN (secrets.json → chores.pin)
+  chores: () => [{
+    module: "MMM-OpenSky-Chores",
+    position: "fullscreen_above",
+    config: { people: profiles, firstDayOfWeek: locale.firstDayOfWeek === 1 ? 1 : 0 }
   }],
   // the full forecast + other cities; its settings (weather.page, weather.cities) are read by its node helper on every
   // fetch, so a change in Settings → Weather shows without a restart
@@ -314,6 +342,7 @@ const fixed = [
     position: "top_bar",
     config: {
       title: familyName || "Our Family",
+      profiles,
       time: { format12: locale.timeFormat !== 24, showSeconds: false, updateInterval: 1000 },
       weather: {
         provider: (s.weather && s.weather.provider) || "open-meteo",
