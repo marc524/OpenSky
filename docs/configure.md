@@ -70,6 +70,7 @@ These are the buttons on the left, in this order. The first one is where the scr
 | `home` | the week ahead, your lists and a photo |
 | `calendar` | month view (two weeks / one week from its toolbar), tap a day or event to see or edit it |
 | `lists` | every list side by side, each one scrolls (Home shows the first three) |
+| `meals` | the week's meals, a day per box; plan meals with + (needs a meal plan: [Meals](#meals)) |
 | `countdowns` | every countdown large, with its photo; add or remove them right there ([Countdowns](#countdowns)) |
 | `wordgame` | a daily five-letter word puzzle for the whole family (one shared board a day, family stats) |
 | `weather` | the full forecast: now, the next hours, the next 8 days, and up to 6 other cities ([Weather](#weather)) |
@@ -224,10 +225,39 @@ In `opensky.json`: `{ "name": "Shared", "type": "caldav", "color": "green" }`. T
 - **Todoist** (`"provider": "todoist"`): shows a Todoist project, by default the one with the same name as the list. Use `"project": "…"` for a different name, or `"projectId": "…"`.
   - Add your token to `secrets.json → lists.todoist.token`. Find it in Todoist → Settings → *Integrations* → *Developer* → **API token**.
   - Changes on the screen show in the Todoist app, and the other way round. The screen checks every `refreshMinutes`.
+- **Mealie** (`"provider": "mealie", "shoppingList": "Groceries"`): a shopping list in [Mealie](https://mealie.io). Connect
+  Mealie in phone setup (Lists → Add a list → Mealie); its address and API token are kept in `secrets.json → mealie`.
 - **Home Assistant** (`"provider": "homeassistant", "entity": "todo.shopping_list"`): any Home Assistant to-do list
   (the built-in Shopping List, Local To-do, Google Tasks or others connected to HA). Put your HA address and a
   long-lived access token (HA → your profile → Security) in `secrets.json → homeassistant.url / .token`.
 - Home shows the first three lists; the **Lists** page shows them all (`columns` fit across, more scroll sideways). Tap **Add item** to add, tap the circle to check off (with Undo), or tap an item to edit or delete it.
+
+## Meals
+
+The week's meal plan on a **Meals** page, **Dinner tonight** on Home (above the lists), and, if you like, each meal on
+the calendar as an all-day entry. Set it up in phone setup → Meals. (From [chelming/OpenSky](https://github.com/chelming/OpenSky).)
+
+- **On this screen** (`"provider": "local"`): no account. Tap **+** on a day of the Meals page to add a meal; tap a meal
+  (there or on Home) to change or remove it. Kept in `config/meals.json` (and in backups).
+- **Mealie** (`"provider": "mealie"`): the meal plan from [Mealie](https://mealie.io), a recipe app you run yourself.
+  Tap a meal for its recipe: picture, times, ingredients and steps, and **Add ingredients to …** a Mealie shopping list.
+  Mealie's meals are changed in Mealie. Connect it in phone setup with its address and an API token (Mealie → your
+  profile → API Tokens); they're kept in `secrets.json → mealie` and never reach the screen.
+- **Both** (`"provider": "both"`): Mealie's plan plus meals added on the screen.
+
+```json
+"meals": {
+  "provider": "local",
+  "types": ["dinner"],
+  "home": true,
+  "calendar": false,
+  "calendarColor": "orange",
+  "addToList": { "id": "<Mealie shopping list id>", "name": "Groceries" }
+}
+```
+
+`types` is any of `breakfast`, `lunch`, `dinner`, `side` (Dinner tonight needs `dinner`). `addToList` is set in phone
+setup (Mealie only). The Meals page shows a week back to five weeks ahead.
 
 ## Countdowns
 

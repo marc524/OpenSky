@@ -46,6 +46,7 @@ const PAGE_INFO = {
   calendar: { label: "Calendar" },
   lists: { label: "Lists" },
   countdowns: { label: "Countdowns", icon: "countdowns" },
+  meals: { label: "Meals", icon: "food" },
   smarthome: { label: "Smart Home" },
   wordgame: { label: "Word Game" },
   weather: { label: "Weather", icon: "cloud" },
@@ -88,10 +89,26 @@ const countdowns = (() => {
   return { items, keepDays };
 })();
 
+// Meals: the Meals page, "Dinner tonight" on Home, the meals on the calendar, and (Mealie) a shopping list for a recipe's
+// ingredients. opensky.json → meals: { provider: "local" | "mealie" | "both", types: ["dinner"], home: true, calendar: false,
+// calendarColor, addToList: { id, name } }. "local" = a plan kept on this Pi (config/meals.json), edited on the Meals page;
+// "mealie" = Mealie's meal plan; "both" = the two together (Mealie's entries read-only here). Mealie's address and token
+// are in secrets.json → mealie, read by node helpers only. (From chelming/OpenSky, MIT.)
+const mealSettings = (s.meals && typeof s.meals === "object" && !Array.isArray(s.meals)) ? s.meals : {};
+const mealsOn = ["mealie", "local", "both"].includes(mealSettings.provider);
+const mealsLocal = mealSettings.provider === "local" || mealSettings.provider === "both";
+const mealsMealie = mealSettings.provider === "mealie" || mealSettings.provider === "both";
+const mealTypes = (() => {
+  const t = (Array.isArray(mealSettings.types) ? mealSettings.types : ["dinner"]).map((x) => String(x).toLowerCase()).filter((x) => ["breakfast", "lunch", "dinner", "side"].includes(x));
+  return t.length ? [...new Set(t)] : ["dinner"];
+})();
+const mealList = mealsMealie && mealSettings.addToList && /^[0-9a-f-]{8,64}$/i.test(String(mealSettings.addToList.id || ""))
+  ? { id: String(mealSettings.addToList.id), name: String(mealSettings.addToList.name || "the shopping list").slice(0, 40) } : null;
+
 // Calendar sources (a module with no screen of its own; any page can use the events)
 const cal = s.calendar || {};
 const calendarSources = (Array.isArray(cal.sources) ? cal.sources : []).filter((c) => c && c.name)
-  .filter((c) => c.name !== "Pickup" && c.name !== "Holidays")   // (names OpenSky uses itself)
+  .filter((c) => c.name !== "Pickup" && c.name !== "Holidays" && !(mealsOn && (c.name === "Meals" || c.name === "Meals (Mealie)")))   // (names OpenSky uses itself)
   .map((c) => ({ name: String(c.name), type: ["local", "caldav", "google"].includes(c.type) ? c.type : "link", url: c.url || null, color: c.color || null, fetchMinutes: c.fetchMinutes || 5,
     ...(c.type === "google" ? { calendarId: String(c.calendarId || "primary"), readOnly: !!c.readOnly } : {}) }));
 // CalDAV calendars are read through OpenSky's calendar service on this Pi (the account stays in secrets.json)
@@ -99,13 +116,20 @@ const servicePort = (cal.service && cal.service.port) || 5747;
 calendarSources.filter((c) => c.type === "caldav").forEach((c) => { c.url = `http://127.0.0.1:${servicePort}/${encodeURIComponent(c.name)}/calendar.ics`; });
 if (cal.holidays === "US") calendarSources.push({ name: "Holidays", url: "https://calendar.google.com/calendar/ical/en.usa%23holiday%40group.v.calendar.google.com/public/basic.ics", color: "tan", fetchMinutes: 720 });
 else if (/^[A-Za-z]{2}$/.test(cal.holidays || "")) calendarSources.push({ name: "Holidays", type: "holidays", url: null, country: cal.holidays.toUpperCase(), region: cal.holidaysRegion || null, color: "tan", fetchMinutes: 720 });
+// the meal plan as all-day entries (meals.calendar)
+if (mealsOn && mealSettings.calendar) {
+  const mealCal = (name, type) => ({ name, type, url: null, meals: mealTypes, color: mealSettings.calendarColor || "orange", fetchMinutes: 5 });
+  if (mealsLocal) calendarSources.push(mealCal("Meals", "localmeals"));
+  if (mealsMealie) calendarSources.push(mealCal(mealsLocal ? "Meals (Mealie)" : "Meals", "mealie"));
+}
 
 // Calendars that can be changed from the screen: the on-device calendar(s) and CalDAV accounts
 // Lists (groceries, to-dos…): on-device by default; Todoist with a token in secrets.json
 const listSettings = s.lists || {};
 const familyLists = (Array.isArray(listSettings.lists) ? listSettings.lists : []).filter((l) => l && l.name)
-  .map((l) => ({ name: String(l.name), color: l.color || null, provider: ["todoist", "homeassistant"].includes(l.provider) ? l.provider : "local",
+  .map((l) => ({ name: String(l.name), color: l.color || null, provider: ["todoist", "homeassistant", "mealie"].includes(l.provider) ? l.provider : "local",
     ...(l.project ? { project: String(l.project) } : {}), ...(l.projectId ? { projectId: String(l.projectId) } : {}),
+    ...(l.shoppingList ? { shoppingList: String(l.shoppingList) } : {}), ...(l.shoppingListId ? { shoppingListId: String(l.shoppingListId) } : {}),
     ...(l.entity ? { entity: String(l.entity) } : {}) }));
 // Trash / recycling days from a calendar link (many cities and ReCollect publish one): opensky.json → pickup.url,
 // or a private one in secrets.json → calendar.sources.Pickup (with pickup.url: "secret")
@@ -162,6 +186,8 @@ const PAGES = {
     config: {
       listsPage: pages.indexOf("lists") >= 0 ? pages.indexOf("lists") : null,
       countdowns: { items: countdowns.items, keepDays: countdowns.keepDays, page: pages.indexOf("countdowns") >= 0 ? pages.indexOf("countdowns") : null },
+      mealsPage: pages.indexOf("meals") >= 0 ? pages.indexOf("meals") : null,
+      tonight: mealsOn && mealSettings.home !== false && mealTypes.includes("dinner"),
       canAddEvents,
       maxEventsPerDay: 4,
       eventColors: (s.calendar && s.calendar.colors) || null,
@@ -193,6 +219,11 @@ const PAGES = {
       source: (s.wordgame && s.wordgame.source === "opensky") ? "opensky" : "nyt",
       extraWords: (s.wordgame && Array.isArray(s.wordgame.extraWords)) ? s.wordgame.extraWords : []
     }
+  }],
+  meals: () => [{
+    module: "MMM-OpenSky-MealsPage",
+    position: "fullscreen_above",
+    config: { firstDayOfWeek: locale.firstDayOfWeek === 1 ? 1 : 0, types: mealTypes, editable: mealsLocal }
   }],
   countdowns: () => [{
     module: "MMM-OpenSky-CountdownsPage",
@@ -252,6 +283,7 @@ for (const [key, e] of Object.entries(embeds)) {
 }
 
 const pages = (Array.isArray(s.pages) && s.pages.length ? s.pages : ["home", "timer"]).filter((p) => {
+  if (p === "meals" && !mealsOn) { console.error(`[OpenSky] the "meals" page needs meals.provider "local", "mealie" or "both" in ${settingsFile} — skipped`); return false; }
   if (PAGES[p]) return true;
   console.error(`[OpenSky] unknown page "${p}" in ${settingsFile} — skipped`);
   return false;
@@ -272,6 +304,7 @@ const fixed = [
   ...(familyLists.length ? [{ module: "MMM-OpenSky-Lists", config: { lists: familyLists, refreshMinutes: listSettings.refreshMinutes || 2 } }] : []),
   ...(calendarSources.length ? [{ module: "MMM-OpenSky-EventEditor", config: { editable: editableCalendars, servicePort, firstDayOfWeek: locale.firstDayOfWeek === 1 ? 1 : 0 } }] : []),
   ...(calendarSources.length ? [{ module: "MMM-OpenSky-Calendars", config: { sources: calendarSources } }] : []),
+  ...(mealsOn ? [{ module: "MMM-OpenSky-Meals", config: { types: mealTypes, addToList: mealList, local: mealsLocal, mealie: mealsMealie } }] : []),
   {
     module: "MMM-OpenSky-Header",
     position: "top_bar",

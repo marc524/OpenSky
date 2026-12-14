@@ -15,6 +15,8 @@
  * Countdowns card (above the lists): the nearest two from opensky.json → countdowns (lib/client/countdowns.js; only those with
  *   home !== false): photo, title, date, days to go; hidden when none is current. Tap one (or "See all") → the Countdowns page.
  *   The list comes from the config at start, then from the node helper (CD_STATE) after any change made on the screen.
+ * Dinner card: "Dinner tonight" from the Meals module (OPENSKY_MEALS); tap a dish → OPENSKY_MEAL_OPEN (its recipe, or on the
+ *   on-device plan the editor). Only with meals.home on and a dinner planned tonight; "See week" opens the Meals page.
  * Photo card: a folder / USB stick (default), Immich or Flickr, via the node helper (/opensky-photo/<id>).
  *   Crossfades every photos.intervalSeconds, tap = next, pauses while another page is shown.
  * Screensaver: after screensaverMinutes without a touch (Settings → "Photo screensaver"; 0 = off) the same photos
@@ -24,7 +26,9 @@
 Module.register("MMM-OpenSky-Home", {
   defaults: {
     listsPage: null,
-    countdowns: { items: [], keepDays: 0, page: null },   // opensky.json → countdowns; page = MMM-pages index of the Countdowns page
+    countdowns: { items: [], keepDays: 0, page: null },
+    mealsPage: null,             // MMM-pages index of the Meals page ("See week"); null = no button
+    tonight: false,              // show "Dinner tonight" (needs the Meals module)   // opensky.json → countdowns; page = MMM-pages index of the Countdowns page
     calendarAlertAfter: 2 * 60 * 1000,   // show "<calendar> isn't loading" after this long             // MMM-pages index of the Lists page ("See all"); null = no button
     canAddEvents: false,         // true when an event editor module is installed
     maxEventsPerDay: 4,
@@ -46,14 +50,14 @@ Module.register("MMM-OpenSky-Home", {
     this.lastDay = new Date().toDateString();
     setInterval(() => {          // midnight: back to this week
       const today = new Date().toDateString();
-      if (today !== this.lastDay) { this.lastDay = today; this.weekOffset = 0; this.render(); this.renderCountdowns(); }
+      if (today !== this.lastDay) { this.lastDay = today; this.weekOffset = 0; this.render(); this.renderCountdowns(); this.renderTonight(); }
       else if (this.overCount() !== this.drawnOver) this.renderCalendar();   // an event just ended: make room for the next
     }, 60 * 1000);
   },
 
   locale() { return (typeof config !== "undefined" && config.locale) || "en-US"; },
 
-  resume() { this.startPhotos(); this.sendNotification("OPENSKY_LISTS_REFRESH"); this.render(); },
+  resume() { this.startPhotos(); this.sendNotification("OPENSKY_LISTS_REFRESH"); if (this.config.tonight) this.sendNotification("OPENSKY_MEALS_REFRESH"); this.render(); },
   suspend() { clearInterval(this.photoTimer); this.photoTimer = null; },
 
   notificationReceived(n, payload, sender) {
@@ -83,6 +87,9 @@ Module.register("MMM-OpenSky-Home", {
     } else if (n === "OPENSKY_WEATHER" && payload) {
       this.forecast = payload.daily || {};
       this.renderCalendar();
+    } else if (n === "OPENSKY_MEALS" && payload) {
+      this.meals = payload;
+      this.renderTonight();
     } else if (n === "OPENSKY_LISTS" && payload && payload.source) {
       this.lists.set(payload.source, Array.isArray(payload.lists) ? payload.lists : []);
       this.renderLists();
@@ -134,6 +141,7 @@ Module.register("MMM-OpenSky-Home", {
         <div class="hd-week"></div>
       </section>
       <div class="hd-right">
+        ${this.config.tonight ? `<section class="hd-card hd-tonight" aria-label="Dinner tonight" hidden></section>` : ""}
         <section class="hd-card hd-countdowns" aria-label="Countdowns" hidden></section>
         <section class="hd-card hd-lists" hidden>
           <header class="hd-card-head">
@@ -157,7 +165,7 @@ Module.register("MMM-OpenSky-Home", {
     if (photo) photo.onclick = () => { this.nextPhoto(); this.startPhotos(true); };   // tap = next (restarts the interval)
     this.root = root;
     this.sendSocketNotification("CD_GET");
-    setTimeout(() => { this.render(); this.renderCountdowns(); }, 0);
+    setTimeout(() => { this.render(); this.renderCountdowns(); this.renderTonight(); }, 0);
     return root;
   },
 
@@ -203,6 +211,42 @@ Module.register("MMM-OpenSky-Home", {
       const msg = this.root && this.root.querySelector(".hd-photo-msg");
       if (msg && p && p.message) msg.textContent = p.message;   // e.g. "Add photos to ~/Pictures …"
     }
+  },
+
+  /* ======================= dinner tonight (the meal plan, via MMM-OpenSky-Meals; from chelming/OpenSky, MIT) ======================= */
+  renderTonight() {
+    const card = this.root && this.root.querySelector(".hd-tonight");
+    if (!card) return;
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const dinners = ((this.meals && this.meals.entries) || []).filter((e) => e.date === today && e.type === "dinner").slice(0, 2);
+    const key = JSON.stringify([dinners.map((e) => [e.id, e.title, e.hasImage, e.time]), Number.isInteger(this.config.mealsPage)]);
+    if (key === this._tonightKey) return;   // (unchanged: don't redraw, the pictures would flicker)
+    this._tonightKey = key;
+    card.hidden = !dinners.length;
+    const head = document.createElement("header");
+    head.className = "hd-card-head";
+    const label = document.createElement("span"); label.className = "hd-card-label"; label.innerHTML = this.icon("food");
+    label.append(document.createTextNode(" Dinner tonight"));
+    head.append(label);
+    if (Number.isInteger(this.config.mealsPage)) {
+      const b = document.createElement("button"); b.className = "hd-see-all"; b.innerHTML = `See week ${this.icon("right")}`;
+      b.onclick = () => this.sendNotification("PAGE_CHANGED", this.config.mealsPage);
+      head.append(b);
+    }
+    const rows = dinners.map((e) => {
+      const r = document.createElement("button");
+      r.type = "button"; r.className = `hd-tn-row${e.slug || e.local ? "" : " hd-tn-plain"}`;
+      if (e.hasImage && e.recipeId) { const im = document.createElement("img"); im.className = "hd-tn-img"; im.alt = ""; im.src = `/opensky-meal-image/${encodeURIComponent(e.recipeId)}`; im.onerror = () => im.remove(); r.append(im); }
+      const t = document.createElement("span"); t.className = "hd-tn-text";
+      const name = document.createElement("b"); name.textContent = e.title;   // (text, never HTML)
+      t.append(name);
+      if (e.time) { const m = document.createElement("small"); m.textContent = e.time; t.append(m); }
+      r.append(t);
+      r.onclick = () => this.sendNotification("OPENSKY_MEAL_OPEN", { entry: e });   // (the recipe; on the on-device plan, the editor)
+      return r;
+    });
+    card.replaceChildren(head, ...rows);
   },
 
   /* ======================= countdowns (a trip, a birthday… : days to go, title, photo) =======================
@@ -583,6 +627,7 @@ Module.register("MMM-OpenSky-Home", {
       calendar: `<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>`,
       list: `<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>`,
       image: `<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>`,
+      food: `<path d="M5 3v7a2 2 0 0 0 2 2h1v9M10 3v7M7.5 3v6"/><path d="M18 21V3c-2.2 0-4 2.2-4 6v4h4"/>`,
       gift: `<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>`,
       left: `<path d="M15 5l-7 7 7 7"/>`, right: `<path d="M9 5l7 7-7 7"/>`, plus: `<path d="M12 5v14M5 12h14"/>`
     }[name];

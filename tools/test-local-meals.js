@@ -1,0 +1,36 @@
+// (From chelming/OpenSky, MIT: https://github.com/chelming/OpenSky)
+// Unit test for lib/local-meals.js (on-device meal plan). Run: node tools/test-local-meals.js
+const os = require("os"), path = require("path"), fs = require("fs");
+process.env.OPENSKY_LOCAL_MEALS = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "opensky-")), "meals.json");
+const L = require("../lib/local-meals.js");
+let pass = 0, fail = 0; const ok = (k, v, i = "") => { v ? pass++ : fail++; console.log(`${v ? "PASS" : "FAIL"}  ${k} ${i}`); };
+const throws = (fn, re) => { try { fn(); return false; } catch (e) { return re.test(e.message); } };
+let changes = 0; L.bus.on("change", () => changes++);
+const T = (s) => new Date(`${s}T12:00:00`).getTime();
+const tacos = L.add({ date: "2026-11-10", type: "dinner", title: "  Tacos  " });
+L.add({ date: "2026-11-10", type: "lunch", title: "Soup" });
+L.add({ date: "2026-11-12", type: "dinner", title: "<b>Pizza</b> night" });
+ok("1 add: ids, trimmed title, change events", tacos.id && tacos.title === "Tacos" && changes === 3);
+let p = L.planEntries(T("2026-11-01"), T("2026-11-30"), ["dinner"]);
+ok("2 plan: chosen meal types only, in date order, Mealie's entry shape", p.length === 2 && p[0].title === "Tacos" && p[0].slug === null && p[0].recipeId === null && p[0].hasImage === false && p[1].date === "2026-11-12", JSON.stringify(p));
+ok("3 plan: several types sorted breakfast → side within a day", L.planEntries(T("2026-11-01"), T("2026-11-30"), ["dinner", "lunch"]).map((e) => e.title).join() === "Soup,Tacos,<b>Pizza</b> night");
+ok("4 plan: date range respected", L.planEntries(T("2026-11-11"), T("2026-11-30"), ["dinner"]).length === 1 && L.planEntries(T("2026-11-10"), T("2026-11-10"), ["dinner"]).length === 1);
+const ev = L.mealEvents(T("2026-11-01"), T("2026-11-30"), ["dinner", "lunch"]);
+ok("5 calendar events: all-day, 'Dinner: Tacos' with several types", ev.length === 3 && ev.some((e) => e.title === "Dinner: Tacos" && e.fullDayEvent && (Number(e.endDate) - Number(e.startDate)) >= 82800000) && ev.every((e) => typeof e.startDate === "string"));
+ok("6 calendar events: just the dish with one type", L.mealEvents(T("2026-11-01"), T("2026-11-30"), ["dinner"]).some((e) => e.title === "Tacos"));
+L.update(tacos.id, { date: "2026-11-11", type: "dinner", title: "Burritos" });
+p = L.planEntries(T("2026-11-01"), T("2026-11-30"), ["dinner"]);
+ok("7 update: moved and renamed", p.some((e) => e.id === tacos.id && e.date === "2026-11-11" && e.title === "Burritos") && !p.some((e) => e.title === "Tacos"));
+L.remove(tacos.id);
+ok("8 remove", !L.planEntries(T("2026-11-01"), T("2026-11-30"), ["dinner"]).some((e) => e.id === tacos.id));
+ok("9 validation: empty title, bad day, bad type, long title", throws(() => L.add({ date: "2026-11-10", type: "dinner", title: " " }), /what's for the meal/) && throws(() => L.add({ date: "tomorrow", type: "dinner", title: "x" }), /pick a day/) && throws(() => L.add({ date: "2026-11-10", type: "snack", title: "x" }), /breakfast/) && throws(() => L.add({ date: "2026-11-10", type: "dinner", title: "x".repeat(201) }), /under 200/));
+ok("10 update / remove of a missing entry says so", throws(() => L.update("nope", { date: "2026-11-10", type: "dinner", title: "x" }), /already removed/) && throws(() => L.remove("nope"), /already removed/));
+ok("11 unknown types fall back to dinner", L.planEntries(T("2026-11-01"), T("2026-11-30"), ["snack"]).length === 1);
+fs.writeFileSync(L.FILE, "{ broken");
+ok("12 damaged file → empty plan, copy kept", L.planEntries(T("2026-11-01"), T("2026-11-30"), ["dinner"]).length === 0 && fs.readdirSync(path.dirname(L.FILE)).some((f) => f.includes("damaged")));
+L.add({ date: "2026-11-10", type: "dinner", title: "Again" });
+ok("13 writing again after damage works; no temp file left", L.planEntries(T("2026-11-01"), T("2026-11-30"), ["dinner"]).length === 1 && !fs.existsSync(`${L.FILE}.tmp`));
+fs.rmSync(path.dirname(L.FILE), { recursive: true, force: true });
+console.log(`SUMMARY pass=${pass} fail=${fail}`);
+process.exit(fail ? 1 : 0);
+process.exit(fail ? 1 : 0);

@@ -1,0 +1,56 @@
+/* MMM-OpenSky-Meals — the recipe popup (appended to <body>)
+   (From chelming/OpenSky, MIT: https://github.com/chelming/OpenSky) */
+
+.osm-overlay {
+  position: fixed; inset: 0; z-index: 9999;           /* below the toast and the on-screen keyboard */
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, .5); backdrop-filter: blur(4px);
+}
+.osm-modal {
+  display: flex; flex-direction: column;
+  width: min(1040px, 94vw); max-height: 92vh;
+  padding: 22px 26px 26px; border-radius: 26px; box-sizing: border-box;
+  background: #fff; color: #1f2937; box-shadow: 0 20px 60px rgba(0, 0, 0, .3);
+}
+.osm-head { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.osm-title { font-size: 30px; font-weight: 800; letter-spacing: -.3px; line-height: 1.15; min-width: 0; }
+.osm-x { flex: 0 0 auto; width: 52px; height: 52px; border: 0; border-radius: 50%; background: #f3f4f6; color: #4b5563; font-size: 30px; line-height: 1; cursor: pointer; }
+.osm-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 26px; overflow: hidden; }
+.osm-wait { grid-column: 1 / -1; margin: 30px 0; text-align: center; font-size: 20px; color: #6b7280; }
+.osm-side { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+.osm-main { min-height: 0; overflow-y: auto; padding-right: 6px; }
+.osm-img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 18px; background: #f3f4f6; }
+.osm-facts { display: flex; flex-wrap: wrap; gap: 8px; }
+.osm-fact { padding: 8px 14px; border-radius: 14px; background: #f3f4f6; display: flex; flex-direction: column; }
+.osm-fact small { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #6b7280; }
+.osm-fact b { font-size: 17px; }
+.osm-desc { margin: 0; font-size: 16px; line-height: 1.4; color: #4b5563; }
+.osm-add {
+  min-height: 60px; padding: 12px 18px; border: 0; border-radius: 16px; cursor: pointer;
+  background: var(--os-accent, #2e8bd6); color: #fff; font: inherit; font-size: 19px; font-weight: 800;
+}
+.osm-add:disabled { opacity: .6; }
+.osm-h { margin: 0 0 8px; font-size: 20px; font-weight: 800; }
+.osm-ingredients, .osm-steps { margin: 0 0 18px; padding-left: 24px; font-size: 19px; line-height: 1.35; }
+.osm-ingredients { list-style: none; padding-left: 0; }
+.osm-ingredients li { padding: 7px 0; border-bottom: 1px solid #f3f4f6; }
+.osm-ingredients .osm-section { margin-top: 8px; border-bottom: 0; font-weight: 800; color: #6b7280; }
+.osm-ingredients .osm-none { color: #9ca3af; }
+.osm-steps li { padding: 6px 0 10px; }
+
+/* add / change a meal (on-device plan) */
+.osm-edit { width: min(640px, 94vw); }
+.osm-form { display: flex; flex-direction: column; gap: 16px; }
+.osm-input { width: 100%; box-sizing: border-box; height: 64px; padding: 0 18px; border: 2px solid #e5e7eb; border-radius: 16px; font: inherit; font-size: 22px; color: #1f2937; background: #fff; }
+.osm-input:focus { outline: none; border-color: var(--os-accent, #2e8bd6); }
+.osm-types { display: flex; flex-wrap: wrap; gap: 8px; }
+.osm-type { min-height: 52px; padding: 0 20px; border: 0; border-radius: 26px; cursor: pointer; background: #f3f4f6; color: #374151; font: inherit; font-size: 18px; font-weight: 700; }
+.osm-type.osm-on { background: var(--os-accent, #2e8bd6); color: #fff; }
+.osm-err { margin: 0; color: #b91c1c; font-size: 17px; font-weight: 600; }
+.osm-err[hidden] { display: none; }
+.osm-actions { display: flex; gap: 12px; justify-content: flex-end; }
+.osm-btn { min-height: 60px; min-width: 120px; padding: 0 24px; border: 0; border-radius: 16px; cursor: pointer; background: #f3f4f6; color: #374151; font: inherit; font-size: 19px; font-weight: 800; }
+.osm-btn.osm-main { background: var(--os-accent, #2e8bd6); color: #fff; }
+.osm-btn.osm-danger { margin-right: auto; background: #fee2e2; color: #b91c1c; }
+.osm-btn:disabled { opacity: .6; }
+body.kb-open .osm-overlay { align-items: flex-start; padding-top: 32px; }   /* the meal editor above the on-screen keyboard */

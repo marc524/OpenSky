@@ -49,6 +49,7 @@
     pages: `<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="18" rx="2"/><rect x="14" y="3" width="7" height="8" rx="2"/><rect x="14" y="15" width="7" height="6" rx="2"/></svg>`,
     web: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>`,
     extras: `<svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z"/></svg>`,
+    meals: `<svg viewBox="0 0 24 24"><path d="M5 3v7a2 2 0 0 0 2 2h1v9M10 3v7M7.5 3v6"/><path d="M18 21V3c-2.2 0-4 2.2-4 6v4h4"/></svg>`,
     countdowns: `<svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>`,
     plus: `<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>`,
     up: `<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>`,
@@ -189,8 +190,8 @@
     $app.innerHTML = "";
     $app.append(
       el("header", { class: "top" }, el("div", { class: "brand" }, el("img", { class: "brand-icon sm", src: "icon.png", alt: "" }), el("div", {}, el("b", {}, "OpenSky"), el("small", {}, S.family.name || "Setup")))),
-      el("nav", { class: "jump" }, ...[["family", "Family"], ["calendars", "Calendars"], ["lists", "Lists"], ["countdowns", "Countdowns"], ["photos", "Photos"], ["pages", "Pages"], ["web", "Web pages"], ["extras", "Extras"], ["backup", "Backup"]].map(([id, t]) => el("a", { href: `#${id}` }, t))),
-      familyCard(), calendarsCard(), listsCard(), countdownsCard(), photosCard(), pagesCard(), webCard(), extrasCard(), backupCard(),
+      el("nav", { class: "jump" }, ...[["family", "Family"], ["calendars", "Calendars"], ["lists", "Lists"], ["meals", "Meals"], ["countdowns", "Countdowns"], ["photos", "Photos"], ["pages", "Pages"], ["web", "Web pages"], ["extras", "Extras"], ["backup", "Backup"]].map(([id, t]) => el("a", { href: `#${id}` }, t))),
+      familyCard(), calendarsCard(), listsCard(), mealsCard(), countdownsCard(), photosCard(), pagesCard(), webCard(), extrasCard(), backupCard(),
       el("p", { class: "fine end" }, "Changes reach the screen when you tap Finish."),
       el("div", { class: "bar" }));
     renderBar();
@@ -400,7 +401,7 @@
 
   function listsCard() {
     const L = S.lists, rows = el("div", { class: "rows" });
-    const where = (l) => l.provider === "todoist" ? `Todoist${l.project && l.project !== l.name ? ` · project “${l.project}”` : ""}` : l.provider === "homeassistant" ? `Home Assistant · ${l.entity || "?"}` : "On this screen";
+    const where = (l) => l.provider === "todoist" ? `Todoist${l.project && l.project !== l.name ? ` · project “${l.project}”` : ""}` : l.provider === "homeassistant" ? `Home Assistant · ${l.entity || "?"}` : l.provider === "mealie" ? `Mealie · ${l.shoppingList || "shopping list"}` : "On this screen";
     L.lists.forEach((l, i) => rows.append(row(hex(l.color || "blue"), l.name, where(l), () => editList(i))));
     if (!L.lists.length) rows.append(el("p", { class: "empty" }, "No lists yet."));
     const usesTodoist = L.lists.some((l) => l.provider === "todoist"), usesHA = L.lists.some((l) => l.provider === "homeassistant");
@@ -413,23 +414,27 @@
   }
 
   function addList() {
-    const d = { name: "", color: COLORS[(S.lists.lists.length + 3) % COLORS.length], provider: "local", project: "", entity: "" };
+    const d = { name: "", color: COLORS[(S.lists.lists.length + 3) % COLORS.length], provider: "local", project: "", entity: "", mlist: "" };
     const err = el("p", { class: "err" });
     sheet("Add a list", (b) => {
       const extra = el("div");
       const draw = () => extra.replaceChildren(...(d.provider === "todoist" ? [field("Todoist project", text(d.project, (v) => { d.project = v.trim(); }, { placeholder: "Same as the list's name if empty" }))]
         : d.provider === "homeassistant" ? [field("Home Assistant to-do list", text(d.entity, (v) => { d.entity = v.trim().toLowerCase(); }, { placeholder: "todo.shopping_list", autocapitalize: "off" }), "Its entity ID (Settings → Entities in Home Assistant). Address and token go below the lists.")]
+        : d.provider === "mealie" ? [mealieBox(d, draw), ...(d.mlists ? [d.mlists.length ? field("Which shopping list?", select([["", "Choose…"], ...d.mlists.map((x) => [x.id, x.name])], d.mlist, (v) => { d.mlist = v; const x = d.mlists.find((y) => y.id === v); if (x && !d.name) { d.name = x.name.slice(0, 30); nameBox.value = d.name; } })) : el("p", { class: "hint" }, "Mealie has no shopping lists yet — make one in Mealie first (Shopping Lists).")] : [])]
         : [el("p", { class: "hint" }, "Kept on the Pi — no account needed.")]));
-      b.append(field("Name", text("", (v) => { d.name = v.trim(); }, { placeholder: "e.g. Groceries" })),
+      const nameBox = text("", (v) => { d.name = v.trim(); }, { placeholder: "e.g. Groceries" });
+      b.append(field("Name", nameBox),
         colorField(d.color, (c) => { d.color = c; }),
-        field("Kept in", seg([["local", "This screen"], ["todoist", "Todoist"], ["homeassistant", "Home Assistant"]], d.provider, (v) => { d.provider = v; draw(); })), extra, err);
+        field("Kept in", seg([["local", "This screen"], ["todoist", "Todoist"], ["homeassistant", "Home Assistant"], ["mealie", "Mealie"]], d.provider, (v) => { d.provider = v; draw(); })), extra, err);
       draw();
     }, [["Cancel", "", () => {}], ["Add", "primary", () => {
-      const bad = nameOk(d.name, S.lists.lists.map((l) => l.name)) || (d.provider === "homeassistant" && !/^todo\.[a-z0-9_]+$/.test(d.entity) ? "The list's entity ID looks like todo.shopping_list" : null);
+      const bad = nameOk(d.name, S.lists.lists.map((l) => l.name)) || (d.provider === "homeassistant" && !/^todo\.[a-z0-9_]+$/.test(d.entity) ? "The list's entity ID looks like todo.shopping_list" : null) ||
+        (d.provider === "mealie" && !d.mlist ? "Connect to Mealie and choose a shopping list" : null);
       if (bad) { err.textContent = bad; return false; }
       const l = { name: d.name, color: d.color };
       if (d.provider === "todoist") { l.provider = "todoist"; if (d.project && d.project !== d.name) l.project = d.project; }
       if (d.provider === "homeassistant") { l.provider = "homeassistant"; l.entity = d.entity; }
+      if (d.provider === "mealie") { const x = d.mlists.find((y) => y.id === d.mlist); l.provider = "mealie"; l.shoppingList = x.name; l.shoppingListId = x.id; }
       S.lists.lists.push(l);
       if (!S.pages.includes("lists") && S.lists.lists.length > 3) S.pages.splice(Math.min(3, S.pages.length), 0, "lists");
       change(); render();
@@ -441,7 +446,7 @@
     let color = l.color || "blue";
     sheet(l.name, (b) => {
       b.append(colorField(color, (v) => { color = v; }));
-      if (l.provider !== "todoist") b.append(el("p", { class: "hint" }, "Removing the list takes it off the screen; its items stay saved on the Pi."));
+      if (l.provider !== "todoist" && l.provider !== "mealie") b.append(el("p", { class: "hint" }, "Removing the list takes it off the screen; its items stay saved on the Pi."));
     }, [["Remove", "danger", () => { S.lists.lists.splice(i, 1); change(); render(); }], ["Done", "primary", () => { l.color = color; change(); render(); }]]);
   }
 
@@ -668,8 +673,75 @@
       }], ["Done", "primary", () => { done(); return false; }]]);
   }
 
+  // Meals: kept on this screen (added on the Meals page, no account) or from Mealie. The meal plan on a Meals page, "Dinner tonight" on Home, on the calendar, and a recipe's ingredients
+  // sent to a shopping list. (The connection is the same box as for a Mealie shopping list.) (From chelming/OpenSky, MIT.)
+  const mealUi = {};   // the Mealie connection, kept while the page redraws
+  function mealsCard() {
+    const ensure = () => { if (!S.meals || typeof S.meals !== "object" || Array.isArray(S.meals)) S.meals = {}; return S.meals; };
+    const M = S.meals && typeof S.meals === "object" ? S.meals : {};
+    const mealie = M.provider === "mealie" || M.provider === "both", local = M.provider === "local" || M.provider === "both", on = mealie || local;
+    const types = Array.isArray(M.types) && M.types.length ? M.types : ["dinner"];
+    const line = (title, sub, flag, onflip) => el("div", { class: "line" }, el("span", {}, el("b", {}, title), sub ? el("small", {}, sub) : null), toggle(flag, onflip, title));
+    const hasPage = S.pages.includes("meals");
+    const body = [field("Where the meal plan lives", seg([["", "Off"], ["local", "On this screen"], ["mealie", "Mealie"], ["both", "Both"]], M.provider || "", (v) => {
+      if (v) Object.assign(ensure(), { provider: v, types, home: M.home !== false });
+      else { delete ensure().provider; const i = S.pages.indexOf("meals"); if (i >= 0 && S.pages.length > 1) S.pages.splice(i, 1); }
+      if (v === "local") { delete ensure().addToList; if (!S.pages.includes("meals")) { const at = S.pages.indexOf("lists"); S.pages.splice(at >= 0 ? at + 1 : S.pages.length, 0, "meals"); } }
+      change(); render();
+    }), M.provider === "both" ? "Mealie's meal plan plus meals you add yourself: tap + on a day. Mealie's own meals can only be changed in Mealie." : local ? "Plan meals right on the Meals page: tap + on a day. Nothing to sign up for." : "On this screen needs no account. Mealie (mealie.io) is a recipe and meal planning app you run yourself.")];
+    if (on) {
+      if (mealie) body.push(mealieBox(mealUi, render));
+      if (local || mealUi.mlists) {
+        const m = ensure();
+        body.push(el("p", { class: "label" }, "Meals to show"),
+          ...[["breakfast", "Breakfast"], ["lunch", "Lunch"], ["dinner", "Dinner"], ["side", "Sides"]].map(([k, t]) => line(t, null, types.includes(k), (v) => {
+            const next = ["breakfast", "lunch", "dinner", "side"].filter((x) => (x === k ? v : types.includes(x)));
+            if (!next.length) { toast("Keep at least one meal", "bad"); render(); return; }
+            m.types = next; change(); render();
+          })),
+          line("Meals page", "A page with the whole week, and the recipes", hasPage, (v) => {
+            if (v && !S.pages.includes("meals")) { const at = S.pages.indexOf("lists"); S.pages.splice(at >= 0 ? at + 1 : S.pages.length, 0, "meals"); }
+            else if (!v && S.pages.length > 1) S.pages.splice(S.pages.indexOf("meals"), 1);
+            change(); render();
+          }),
+          line("Dinner tonight on Home", types.includes("dinner") ? (local ? "A card on the Home page, tap it to change it" : "A card on the Home page, tap it for the recipe") : "Turn on Dinner above to use this", types.includes("dinner") && M.home !== false, (v) => { m.home = v; change(); }),
+          line("Meals on the calendar", "Each meal as an all-day entry", !!M.calendar, (v) => { m.calendar = v; if (!v) delete m.calendarColor; change(); render(); }));
+        if (M.calendar) body.push(colorField(M.calendarColor || "orange", (c) => { m.calendarColor = c; change(); }));
+        if (mealie) body.push(el("p", { class: "label" }, "Recipes"));
+        if (mealie && mealUi.mlists) body.push(field("Shopping list for “Add ingredients”", select([["", "None (no button on recipes)"], ...mealUi.mlists.map((x) => [x.id, x.name])], (M.addToList && M.addToList.id) || "", (v) => {
+          const x = mealUi.mlists.find((y) => y.id === v);
+          if (x) m.addToList = { id: x.id, name: x.name }; else delete m.addToList;
+          change();
+        }), "When you open a recipe on the screen, an “Add ingredients” button sends everything it needs to this shopping list. Choose None to hide the button."));
+      }
+    }
+    return section("meals", "meals", "Meals", "Tonight's dinner and the week's meal plan", ...body);
+  }
+
+  // Mealie: its address + an API token (checked, and kept on the Pi as soon as they work), then the caller's own pickers.
+  // `d` holds the state (m, mlists, mbusy, merr, murl, mtoken); `draw` redraws the sheet.
+  function mealieBox(d, draw) {
+    const box = el("div", { class: "gbox" });
+    const run = async (body) => {
+      d.mbusy = true; d.merr = ""; draw();
+      try { const r = await api("POST", "/api/mealie/connect", body); d.mlists = r.shoppingLists; d.m = { set: true, url: r.url }; }
+      catch (e) { d.merr = e.message; }
+      d.mbusy = false; draw();
+    };
+    if (!d.m) { box.append(el("p", { class: "hint" }, "Checking Mealie…")); api("GET", "/api/mealie").then((m) => { d.m = m; draw(); }, (e) => { d.merr = e.message; d.m = { set: false }; draw(); }); return box; }
+    if (d.m.set && !d.mlists && !d.mbusy && !d.merr && !d.mtried) { d.mtried = true; run({}); }
+    if (d.mlists) { box.append(el("p", { class: "good-note" }, `Connected to Mealie ✓ ${d.m.url || ""}`)); return box; }
+    box.append(
+      field("Mealie address", text(d.murl, (v) => { d.murl = v.trim(); }, { placeholder: d.m.url || "http://mealie.local:9925", inputmode: "url", autocapitalize: "off" }), "The web address you open Mealie at."),
+      field("Mealie API token", el("input", { type: "password", class: "input", autocomplete: "off", value: d.mtoken || "", placeholder: d.m.set ? "Saved ✓ — type to replace" : "Paste the token", oninput: (e) => { d.mtoken = e.target.value.trim(); } }),
+        "In Mealie: your profile (top left) → API Tokens → give it a name → Create, then copy the token."),
+      el("button", { type: "button", class: "btn primary block", disabled: d.mbusy, onclick: () => run({ url: d.murl || "", token: d.mtoken || "" }) }, d.mbusy ? "Connecting…" : "Connect to Mealie"));
+    if (d.merr) box.append(el("p", { class: "err" }, d.merr));
+    return box;
+  }
+
   function pagesCard() {
-    const names = { home: "Home", calendar: "Calendar", lists: "Lists", countdowns: "Countdowns", wordgame: "Word Game", weather: "Weather", timer: "Timer", music: "Music" };
+    const names = { home: "Home", calendar: "Calendar", lists: "Lists", countdowns: "Countdowns", ...(S.meals && ["mealie", "local", "both"].includes(S.meals.provider) ? { meals: "Meals" } : {}), wordgame: "Word Game", weather: "Weather", timer: "Timer", music: "Music" };
     for (const [k, e] of Object.entries(S.embeds)) names[k] = (e && e.title) || k;
     const all = [...S.pages.filter((p) => names[p]), ...Object.keys(names).filter((k) => !S.pages.includes(k))];
     const box = el("div", { class: "rows" });
@@ -711,7 +783,7 @@
       err), [["Cancel", "", () => {}], ["Add", "primary", () => {
       let key = d.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "web";
       if (/^[^a-z]/.test(key)) key = `web-${key}`;
-      const reserved = ["home", "calendar", "lists", "countdowns", "wordgame", "weather", "timer", "music", "settings"];
+      const reserved = ["home", "calendar", "lists", "countdowns", "meals", "wordgame", "weather", "timer", "music", "settings"];
       while (S.embeds[key] || reserved.includes(key)) key += "-2";
       const bad = !d.title ? "Please give it a label" : !/^https?:\/\/\S+$/i.test(d.url) ? "The address starts with http:// or https://" : d.pin && !/^\d{4,8}$/.test(d.pin) ? "A PIN is 4 to 8 digits" : null;
       if (bad) { err.textContent = bad; return false; }

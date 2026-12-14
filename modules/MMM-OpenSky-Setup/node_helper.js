@@ -20,6 +20,8 @@
  *   GET /api/music/speakers → {speakers: [{id, name, state}]} (Home Assistant media players, for the Music page)
  *   Photos in the Pi's folder: GET /api/photos → {folder, photos: [{id, name, size}]} · GET /api/photos/<id> (the image)
  *     · POST /api/photos?name= (the raw image as the body) · POST /api/photos/delete {id}
+ *   Mealie (meals, shopping lists): GET /api/mealie → {set, url} · POST /api/mealie/connect {url?, token?} → {shoppingLists, url}
+ *     (new address/token are checked and saved when they work; empty = the saved ones; the token never comes back)
  *   Countdown photos (lib/countdowns.js): POST /api/countdowns/photo?id=<countdown id> (the raw image as the body, or &from=
  *     <photo library id>) · POST /api/countdowns/photo/delete {id} · GET /api/countdowns/photo/<id>. The countdown itself is
  *     saved with the rest of opensky.json.
@@ -37,6 +39,7 @@ const flickr = require(path.join(global.root_path || process.cwd(), "modules", "
 const backup = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "backup.js"));
 const photos = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "photos.js"));
 const countdowns = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "countdowns.js"));
+const mealie = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "mealie.js"));
 const music = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "music.js"));
 
 const DRY = process.env.OPENSKY_DRY_RUN === "1";
@@ -56,7 +59,7 @@ const STATIC = {
 };
 const CODE_MINUTES = 10, IDLE_MINUTES = 30;
 // secrets the phone may set (dotted paths under these)
-const SECRET_ROOTS = ["weather.openweathermap.", "lists.todoist.", "homeassistant.", "photos.immich.", "calendar.sources.", "calendar.caldav.", "embeds."];
+const SECRET_ROOTS = ["weather.openweathermap.", "lists.todoist.", "homeassistant.", "mealie.", "photos.immich.", "calendar.sources.", "calendar.caldav.", "embeds."];
 
 // the Music add-on's speakers, installed by `opensky addon music` (tests: OPENSKY_MUSIC_INSTALLED=spotify,airplay)
 function musicInstalled() {
@@ -429,6 +432,29 @@ module.exports = NodeHelper.create({
         const ext = path.extname(p.file).toLowerCase();
         return this.send(res, 200, await fs.promises.readFile(p.file), { "Content-Type": ext === ".png" ? "image/png" : ext === ".webp" ? "image/webp" : "image/jpeg", "Cache-Control": "private, max-age=300" });
       }
+    }
+
+    // Mealie: check an address + token (new ones are saved when they work; empty = the saved ones) → its shopping lists
+    // (from chelming/OpenSky, MIT)
+    if (url.pathname === "/api/mealie" && req.method === "GET") {
+      const m = readJson(SECRETS, {}).mealie || {};
+      return this.send(res, 200, { set: !!(m.url && m.token), url: m.url || "" });
+    }
+    if (url.pathname === "/api/mealie/connect" && req.method === "POST") {
+      const b = await this.body(req);
+      const given = { url: String((b && b.url) || "").trim(), token: String((b && b.token) || "").trim() };
+      try {
+        const saved = readJson(SECRETS, {}).mealie || {};
+        const creds = { url: given.url || saved.url, token: given.token || saved.token };
+        const r = await mealie.connect(creds);
+        if (given.url || given.token) {   // it works: keep it, so nothing has to be saved first
+          const cur = secretsForChange();
+          applySecret(cur, "mealie", { url: creds.url.replace(/\/+$/, ""), token: creds.token });
+          writeJson(SECRETS, cur, 0o600);
+          console.log("[OpenSky] phone setup: connected to Mealie");
+        }
+        return this.send(res, 200, { ...r, url: creds.url.replace(/\/+$/, "") });
+      } catch (e) { return this.send(res, e.status === 502 ? 502 : e.status === 409 ? 409 : 400, { error: e.message }); }   // (never 401: the phone reads that as "not paired")
     }
 
     // a countdown's photo: set right away (the countdown itself is saved with everything else on Finish)

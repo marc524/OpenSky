@@ -194,6 +194,34 @@ function burst(n) {
   r = await call("POST", "/api/countdowns/photo/delete", { id: "trip01" }, as);
   ok("26 countdown photo: removed", r.status === 200 && (await call("GET", "/api/countdowns/photo/trip01", undefined, as)).status === 404);
 
+  // 27-30 Mealie: connect with an address + token (checked first, then kept in secrets.json; the token never comes back)
+  const mfake = http.createServer((q, s) => {
+    const good = q.headers.authorization === "Bearer mealie-tok-testers";
+    s.setHeader("Content-Type", "application/json");
+    if (!good) { s.statusCode = 401; return s.end("{}"); }
+    if (q.url === "/api/users/self") return s.end(JSON.stringify({ id: "u1" }));
+    if (q.url.startsWith("/api/households/shopping/lists")) return s.end(JSON.stringify({ items: [{ id: "aaaaaaaa-1111", name: "Groceries" }] }));
+    s.statusCode = 404; s.end("{}");
+  });
+  await new Promise((r) => mfake.listen(0, "127.0.0.1", r));
+  const murl = `http://127.0.0.1:${mfake.address().port}`;
+  fs.writeFileSync(process.env.OPENSKY_SECRETS, JSON.stringify({ lists: { todoist: { token: "tok-testers-123" } } }), { mode: 0o600 });
+  r = await call("POST", "/api/mealie/connect", { url: murl, token: "wrong-token" }, as);
+  ok("27 Mealie: a wrong token is refused (400, not 401) and nothing is saved",
+    r.status === 400 && /refused the API token/.test(r.body.error) && !JSON.parse(fs.readFileSync(process.env.OPENSKY_SECRETS, "utf8")).mealie, r);
+  r = await call("POST", "/api/mealie/connect", { url: `${murl}/`, token: "mealie-tok-testers" }, as);
+  let msec = JSON.parse(fs.readFileSync(process.env.OPENSKY_SECRETS, "utf8"));
+  ok("28 Mealie: the right token → its shopping lists; address and token kept (private file), other secrets kept",
+    r.status === 200 && r.body.shoppingLists[0].name === "Groceries" && r.body.url === murl && msec.mealie.token === "mealie-tok-testers" && msec.mealie.url === murl
+    && msec.lists.todoist.token === "tok-testers-123" && (fs.statSync(process.env.OPENSKY_SECRETS).mode & 0o077) === 0, r.body);
+  const mst = await call("GET", "/api/mealie", undefined, as), st2 = await call("GET", "/api/state", undefined, as);
+  ok("29 Mealie: the phone sees only that it's set and the address, never the token",
+    mst.body.set === true && mst.body.url === murl && !/mealie-tok-testers/.test(JSON.stringify(mst.body) + JSON.stringify(st2.body) + JSON.stringify(r.body)), mst.body);
+  r = await call("POST", "/api/mealie/connect", {}, as);
+  ok("30 Mealie: connecting again with nothing typed uses the saved ones; an unpaired phone can't",
+    r.status === 200 && r.body.shoppingLists.length === 1 && (await call("POST", "/api/mealie/connect", {}, {})).status === 401, r.body);
+  mfake.close();
+
   h.stopServer("test over");
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(`SUMMARY pass=${passed} fail=${failed}`);

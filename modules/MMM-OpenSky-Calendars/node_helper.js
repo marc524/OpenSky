@@ -3,7 +3,9 @@
  * Private calendar links (Google "secret address", iCloud sharing links, the local CalDAV feed) come from
  * secrets.json → calendar.sources.<name>, so they never appear in the config MagicMirror serves to the network.
  * Sources of type "local" are the on-device calendar (lib/local-calendar.js): no account, shown again on every change.
- *   OS_CAL_START {sources: [{name, type, url|null, fetchMinutes, country?, region?, calendarId?}], days} → OS_CAL_EVENTS {name, events} | OS_CAL_ERROR {name, message}
+ * "mealie" and "localmeals" are the meal plan (meals.calendar in opensky.json): Mealie's (lib/mealie.js) or the one kept
+ * on this Pi (lib/local-meals.js, shown again on every change), as all-day entries.
+ *   OS_CAL_START {sources: [{name, type, url|null, fetchMinutes, country?, region?, calendarId?, meals?}], days} → OS_CAL_EVENTS {name, events} | OS_CAL_ERROR {name, message}
  */
 const NodeHelper = require("node_helper");
 const path = require("path");
@@ -11,6 +13,8 @@ const CalendarFetcher = require(path.join(global.root_path, "defaultmodules", "c
 const { secret } = require(path.join(global.root_path, "modules", "opensky-lib", "secrets.js"));
 const local = require(path.join(global.root_path, "modules", "opensky-lib", "local-calendar.js"));
 const holidays = require(path.join(global.root_path, "modules", "opensky-lib", "holidays.js"));
+const mealie = require(path.join(global.root_path, "modules", "opensky-lib", "mealie.js"));
+const localMeals = require(path.join(global.root_path, "modules", "opensky-lib", "local-meals.js"));
 const google = require(path.join(global.root_path, "modules", "opensky-lib", "google-calendar.js"));
 const Log = require("logger");
 
@@ -57,6 +61,24 @@ module.exports = NodeHelper.create({
   },
 
   // Google calendars (lib/google-calendar.js): 30 days back to `days` ahead, every fetchMinutes
+  // Mealie meal plan (lib/mealie.js): 30 days back to `days` ahead (at most 120), every fetchMinutes (at least 5)
+  startMealie(src, days) {
+    this.mealieLists = this.mealieLists || new Map();
+    if (this.mealieLists.has(src.name)) return this.sendSocketNotification("OS_CAL_EVENTS", { name: src.name, events: this.mealieLists.get(src.name) });
+    const load = () => { const now = Date.now(); return mealie.mealEvents(now - 30 * 86400e3, now + Math.min(days || 400, 120) * 86400e3, src.meals).then(
+      (events) => { this.mealieLists.set(src.name, events); if (this.lastError) this.lastError.delete(src.name); this.sendSocketNotification("OS_CAL_EVENTS", { name: src.name, events }); },
+      (e) => this.error(src.name, e.message)); };
+    load();
+    setInterval(load, Math.max(5, src.fetchMinutes || 5) * 60 * 1000);
+  },
+
+  // the meal plan kept on this Pi (lib/local-meals.js): sent again whenever it is edited on the Meals page
+  startLocalMeals(src, days) {
+    const send = () => { const now = Date.now(); this.sendSocketNotification("OS_CAL_EVENTS", { name: src.name, events: localMeals.mealEvents(now - 30 * 86400e3, now + Math.min(days || 400, 120) * 86400e3, src.meals) }); };
+    if (!this.localMealSrc) { this.localMealSrc = true; localMeals.bus.on("change", send); setInterval(send, 60 * 60 * 1000); }
+    send();
+  },
+
   startGoogle(src, days) {
     this.googleLoads = this.googleLoads || new Map();
     this.googleLists = this.googleLists || new Map();
@@ -88,6 +110,8 @@ module.exports = NodeHelper.create({
     for (const src of p.sources) {
       if (src.type === "local") { this.localNames.add(src.name); this.sendLocal(src.name); continue; }   // on this Pi
       if (src.type === "holidays") { this.startHolidays(src); continue; }                                // any country
+      if (src.type === "mealie") { this.startMealie(src, p.days); continue; }                             // Mealie meal plan
+      if (src.type === "localmeals") { this.startLocalMeals(src, p.days); continue; }                    // meal plan kept on this Pi
       if (src.type === "google") { this.startGoogle(src, p.days); continue; }                             // Google Calendar API
       if (this.fetchers.has(src.name)) { this.fetchers.get(src.name).broadcastEvents(); continue; }   // page reload
       let url = src.url || secret(`calendar.sources.${src.name}`);

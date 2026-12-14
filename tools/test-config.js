@@ -134,6 +134,27 @@ ok("23 config.js cleans the list exactly like lib/countdowns.js (bad ids and dat
   JSON.stringify(cdHome.items) === JSON.stringify(require("../lib/countdowns.js").clean(cdSettings).items) && cdHome.items.length === 2 && cdHome.items[0].title === "Beach trip", cdHome.items);
 ok("24 without the page: no See all target, no page module", (() => { const c = build({ pages: ["home"], countdowns: cdSettings.countdowns }); return mod(c, "MMM-OpenSky-Home").config.countdowns.page === null && !mod(c, "MMM-OpenSky-CountdownsPage"); })());
 
+// Meals (from chelming/OpenSky): on this screen, Mealie or both; the page, "Dinner tonight", the calendar, Mealie lists
+const ml = build({ pages: ["home", "meals"], meals: { provider: "local", types: ["dinner", "lunch", "snack"] } });
+ok("25 Meals on this screen: the Meals module (local), the page editable, Dinner tonight on Home with See week",
+  mod(ml, "MMM-OpenSky-Meals").config.local === true && mod(ml, "MMM-OpenSky-Meals").config.mealie === false && mod(ml, "MMM-OpenSky-MealsPage").config.editable === true
+  && JSON.stringify(mod(ml, "MMM-OpenSky-Meals").config.types) === '["dinner","lunch"]' && mod(ml, "MMM-OpenSky-Home").config.tonight === true && mod(ml, "MMM-OpenSky-Home").config.mealsPage === 1
+  && mod(ml, "MMM-OpenSky-Sidebar").config.pages.find((p) => p.key === "meals").icon === "food");
+const mOff = build({ pages: ["home", "meals"] });
+ok("26 no meal plan: the Meals page is skipped, no Meals module, no Dinner tonight",
+  !mod(mOff, "MMM-OpenSky-MealsPage") && !mod(mOff, "MMM-OpenSky-Meals") && mod(mOff, "MMM-OpenSky-Home").config.tonight === false);
+const mb = build({ pages: ["home"], calendar: { sources: [{ name: "Meals", url: "https://example.com/x.ics" }, { name: "Mom", url: "https://example.com/m.ics" }] },
+  meals: { provider: "both", calendar: true, calendarColor: "green", home: false, addToList: { id: "aaaaaaaa-1111", name: "Groceries" } },
+  lists: { lists: [{ name: "Store", provider: "mealie", shoppingList: "Groceries", shoppingListId: "bbbbbbbb-2222" }] } },
+  { mealie: { url: "http://mealie.testers.lan:9925", token: "mealie-tok-testers" } });
+const mbSrc = mod(mb, "MMM-OpenSky-Calendars").config.sources;
+ok("27 both + calendar: on-device Meals and Meals (Mealie) sources (a calendar of the user's named Meals is dropped); Dinner tonight off",
+  mbSrc.map((c) => `${c.name}:${c.type || "link"}`).join() === "Mom:link,Meals:localmeals,Meals (Mealie):mealie" && mbSrc[1].color === "green"
+  && mod(mb, "MMM-OpenSky-Home").config.tonight === false && mod(mb, "MMM-OpenSky-Meals").config.addToList.name === "Groceries", mbSrc);
+ok("28 a Mealie shopping list keeps its list id; Mealie's address and token never reach the config",
+  mod(mb, "MMM-OpenSky-Lists").config.lists[0].provider === "mealie" && mod(mb, "MMM-OpenSky-Lists").config.lists[0].shoppingListId === "bbbbbbbb-2222"
+  && !/mealie-tok-testers|testers\.lan/.test(JSON.stringify(mb)));
+
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`SUMMARY pass=${passed} fail=${failed}`);
