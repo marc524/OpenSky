@@ -14,6 +14,8 @@
  *   → OS_SET_SOFT_DIM level (software brightness for the page)
  *   OS_SET_PREFS → OS_SET_PREFS {prefs, pages, places, backup}   (the core opensky.json settings the phone also edits)
  *   OS_SET_PREFS_SAVE {patch} → OS_SET_PREFS {…, restartNeeded}   (patch.screensaver: minutes, 0 = off)   · OS_SET_BACKUP_RUN → OS_SET_BACKUP {status}
+ *     patch.city: {add: place} | {remove: index, name} | {move: index, by} → weather.cities; the reply has citiesChanged
+ *   OS_SET_CITY_SEARCH {query, reqId} → OS_SET_CITY_RESULTS {reqId, results: [{name, region, country, countryCode, latitude, longitude}], error?}
  * Also runs the nightly automatic backup (lib/backup.js; opensky.json → backup).
  */
 const NodeHelper = require("node_helper");
@@ -24,6 +26,7 @@ const dns = require("dns").promises;
 const backup = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "backup.js"));
 const screen = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "screen.js"));
 const accent = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "accent.js"));
+const cities = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "weather-cities.js"));
 
 const DRY = process.env.OPENSKY_DRY_RUN === "1";
 // the icons a web page can have (same list as OpenSkyIcons.webPage in lib/client/opensky-client.js)
@@ -135,6 +138,10 @@ module.exports = NodeHelper.create({
       this.sendPrefs();
     } else if (n === "OS_SET_PREFS_SAVE") {
       this.savePrefs((p && p.patch) || {});
+    } else if (n === "OS_SET_CITY_SEARCH") {
+      const reqId = p && p.reqId;
+      try { this.sendSocketNotification("OS_SET_CITY_RESULTS", { reqId, results: await cities.searchPlaces(p && p.query) }); }
+      catch (e) { this.sendSocketNotification("OS_SET_CITY_RESULTS", { reqId, results: [], error: e.message }); }
     } else if (n === "OS_SET_BACKUP_RUN") {
       const st = backup.run();
       console.log(`[OpenSky] backup now: ${st.ok ? st.file : st.error}`);
@@ -279,7 +286,7 @@ module.exports = NodeHelper.create({
 
   sendPrefs(extra = {}) {
     const s = this.readSettings();
-    const names = { home: "Home", calendar: "Calendar", lists: "Lists", wordgame: "Word Game", timer: "Timer", music: "Music" };
+    const names = { home: "Home", calendar: "Calendar", lists: "Lists", wordgame: "Word Game", weather: "Weather", timer: "Timer", music: "Music" };
     for (const [k, e] of Object.entries(s.embeds || {})) names[k] = (e && e.title) || k;
     const pages = Array.isArray(s.pages) ? s.pages.filter((p) => names[p]) : ["home", "timer"];
     this.sendSocketNotification("OS_SET_PREFS", {
@@ -291,6 +298,9 @@ module.exports = NodeHelper.create({
         screensaver: s.screensaver && Number.isFinite(s.screensaver.minutes) && s.screensaver.minutes >= 0 ? s.screensaver.minutes : 3,
         trashDay: (s.pickup && s.pickup.trashDay) || ""
       },
+      // the Weather page's other cities: "Portland, OR" + the bare name (a remove double-checks it)
+      cities: cities.cityList(s.weather && s.weather.cities).map((c) => ({ title: cities.cityTitle(c), name: cities.cityLabel(c) })),
+      maxCities: cities.MAX_CITIES,
       // web pages: what the screen needs to list / edit them (a PIN page's address and PIN stay in secrets.json)
       embeds: Object.entries(s.embeds || {}).map(([key, e]) => ({ key, title: (e && e.title) || key, icon: (e && e.icon) || (key === "smarthome" ? "smarthome" : "embed"), url: (e && e.url) || null, locked: this.embedLocked(key) })),
       backup: backup.settings(), places: backup.destinations(), status: backup.status(), ...extra
@@ -339,7 +349,7 @@ module.exports = NodeHelper.create({
       if (!url) err("Please type the page's address");
       key = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "web";
       if (/^[^a-z]/.test(key)) key = `web-${key}`;
-      const taken = ["home", "calendar", "lists", "wordgame", "timer", "settings"];
+      const taken = ["home", "calendar", "lists", "wordgame", "weather", "timer", "music", "settings"];
       while (s.embeds[key] || taken.includes(key)) key += "-2";
       s.pages.splice(Math.max(1, s.pages.length - (s.pages[s.pages.length - 1] === "timer" ? 1 : 0)), 0, key);
     }
@@ -381,6 +391,13 @@ module.exports = NodeHelper.create({
       if (!Number.isFinite(m) || m < 0 || m > 240) return this.sendSocketNotification("OS_SET_NOTICE", { type: "error", message: "The screensaver time must be 0–240 minutes" });
       s.screensaver = { ...(s.screensaver || {}), minutes: m };
     }
+    // the Weather page's other cities: no restart, the page fetches again (citiesChanged → OPENSKY_WEATHER_REFRESH)
+    let citiesChanged = false;
+    if (patch.city && typeof patch.city === "object") {
+      s.weather = (s.weather && typeof s.weather === "object") ? s.weather : {};
+      try { s.weather.cities = cities.changeCities(s.weather.cities, patch.city); citiesChanged = true; }
+      catch (e) { return this.sendSocketNotification("OS_SET_NOTICE", { type: "error", message: e.message }); }
+    }
     if ("trashDay" in patch) { s.pickup = s.pickup || {}; s.pickup.trashDay = String(patch.trashDay || ""); restartNeeded = true; }
     if (patch.backup && typeof patch.backup === "object") {
       const b = { ...(s.backup || {}), ...patch.backup };
@@ -392,7 +409,7 @@ module.exports = NodeHelper.create({
       fs.writeFileSync(`${backup.SETTINGS}.tmp`, JSON.stringify(s, null, 2) + "\n");
       fs.renameSync(`${backup.SETTINGS}.tmp`, backup.SETTINGS);
     } catch (e) { return this.sendSocketNotification("OS_SET_SYSTEM_RESULT", { ok: false, message: `Couldn't save: ${e.message}` }); }
-    this.sendPrefs(restartNeeded ? { restartNeeded: true } : {});
+    this.sendPrefs({ ...(restartNeeded ? { restartNeeded: true } : {}), ...(citiesChanged ? { citiesChanged: true } : {}) });
   },
 
   /* ---------- status + system ---------- */

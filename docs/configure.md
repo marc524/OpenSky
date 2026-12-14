@@ -71,6 +71,7 @@ These are the buttons on the left, in this order. The first one is where the scr
 | `calendar` | month view (two weeks / one week from its toolbar), tap a day or event to see or edit it |
 | `lists` | every list side by side, each one scrolls (Home shows the first three) |
 | `wordgame` | a daily five-letter word puzzle for the whole family (one shared board a day, family stats) |
+| `weather` | the full forecast: now, the next hours, the next 8 days, and up to 6 other cities ([Weather](#weather)) |
 | `timer` | kitchen timers with a chime |
 | `music` | **add-on**: what's playing on the screen's speakers, with play / pause / skip and the volume — see [music.md](music.md) |
 
@@ -111,6 +112,20 @@ pick an icon, optionally lock it with a PIN, then **Restart now**. Edit or remov
 - `"openweathermap"` needs a free API key from <https://openweathermap.org/>, put in `secrets.json → weather.openweathermap.apiKey`.
 - `"showLow": true` shows each day's low next to its high on the Home week ("45° 32°"). Default: the high only.
   On the phone: Extras → Forecast on Home.
+
+**The Weather page** (`"weather"` in `pages`; switch it on and move it in Settings → Pages, like any page) always
+uses Open-Meteo, whatever the provider: it needs the hourly forecast, rain chances, wind and sunrise.
+- **Other cities:** Settings → **Weather** → **+ Add a city**: type a name, tap the right place. ▲▼ change the order,
+  Remove takes one off (up to 6). The page's **Change** button opens the same place. No restart needed.
+  By hand: `"weather": { "cities": ["Portland, OR", "Rome, Italy"] }`. A name may have a US state, a region or a
+  country after the comma; the screen shows US cities as "Portland, OR" and others as "Rome, Italy".
+- **The page itself** (all optional; shown at the next refresh, no restart):
+  ```json
+  "weather": { "page": { "hours": 12, "days": 8, "sections": ["now", "hourly", "daily", "cities"],
+                         "details": ["feelsLike", "wind", "humidity", "rain", "sunrise", "sunset"], "refreshMinutes": 15 } }
+  ```
+  `hours` 4–24, `days` 3–16. `sections`: leave one out and the other in its column fills it (now + hourly on the
+  left, daily + cities on the right). `details`: the small tiles under the temperature; `"uv"` adds the UV index.
 
 ## Header (top bar)
 ```json

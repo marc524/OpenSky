@@ -73,6 +73,23 @@ const notice = () => (sent.filter(([n]) => n === "OS_SET_NOTICE").pop() || [])[1
   await h.socketNotificationReceived("OS_SET_PREFS_SAVE", { patch: { screensaver: "soon" } });
   ok("9 screensaver set to nonsense → refused, the 10 minutes kept", JSON.parse(read(process.env.OPENSKY_SETTINGS)).screensaver.minutes === 10 && /0–240/.test((notice() || {}).message || ""), notice());
 
+  // 10-13 the Weather page's other cities (Settings → Weather): added, moved, removed, without a restart
+  const S = () => JSON.parse(read(process.env.OPENSKY_SETTINGS));
+  const portland = { name: "Portland", region: "Oregon", country: "United States", countryCode: "US", latitude: 45.5234, longitude: -122.6762 };
+  const rome = { name: "Rome", region: "Lazio", country: "Italy", countryCode: "IT", latitude: 41.8919, longitude: 12.5113 };
+  sent.length = 0;
+  await h.socketNotificationReceived("OS_SET_PREFS_SAVE", { patch: { city: { add: portland } } });
+  await h.socketNotificationReceived("OS_SET_PREFS_SAVE", { patch: { city: { add: rome } } });
+  ok("10 two cities added: saved in opensky.json → weather.cities, listed as \"Portland, OR\" / \"Rome, Italy\", no restart, the page told to refresh",
+    S().weather.cities.length === 2 && S().look.accent === "green" && JSON.stringify(prefs().cities.map((c) => c.title)) === '["Portland, OR","Rome, Italy"]' && prefs().citiesChanged && !prefs().restartNeeded, prefs().cities);
+  await h.socketNotificationReceived("OS_SET_PREFS_SAVE", { patch: { city: { add: { ...portland, latitude: 45.524 } } } });
+  ok("11 the same place again → refused, the list unchanged", S().weather.cities.length === 2 && /already/.test((notice() || {}).message || ""), notice());
+  await h.socketNotificationReceived("OS_SET_PREFS_SAVE", { patch: { city: { move: 1, by: -1 } } });
+  ok("12 Rome moved up → first", S().weather.cities[0].name === "Rome" && S().weather.cities[1].name === "Portland", S().weather.cities.map((c) => c.name));
+  await h.socketNotificationReceived("OS_SET_PREFS_SAVE", { patch: { city: { remove: 0, name: "Portland" } } });
+  ok("13 a remove whose name doesn't match its place removes the named city (Portland), not the first (Rome)",
+    S().weather.cities.length === 1 && S().weather.cities[0].name === "Rome", S().weather.cities.map((c) => c.name));
+
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(`SUMMARY pass=${passed} fail=${failed}`);
   process.exit(failed ? 1 : 0);

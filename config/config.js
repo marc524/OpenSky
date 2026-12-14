@@ -47,6 +47,7 @@ const PAGE_INFO = {
   lists: { label: "Lists" },
   smarthome: { label: "Smart Home" },
   wordgame: { label: "Word Game" },
+  weather: { label: "Weather", icon: "cloud" },
   timer: { label: "Timer" },
   music: { label: "Music" }
 };
@@ -174,6 +175,13 @@ const PAGES = {
       source: (s.wordgame && s.wordgame.source === "opensky") ? "opensky" : "nyt",
       extraWords: (s.wordgame && Array.isArray(s.wordgame.extraWords)) ? s.wordgame.extraWords : []
     }
+  }],
+  // the full forecast + other cities; its settings (weather.page, weather.cities) are read by its node helper on every
+  // fetch, so a change in Settings → Weather shows without a restart
+  weather: () => [{
+    module: "MMM-OpenSky-Weather",
+    position: "fullscreen_above",
+    config: {}
   }],
   timer: () => [{
     module: "MMM-OpenSky-Timer",

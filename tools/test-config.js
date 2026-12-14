@@ -113,5 +113,13 @@ ok("19 Flickr: album ids reach the photo card (anything else dropped); the key a
   fl.provider === "flickr" && JSON.stringify(fl.albums) === '["72157001","72157002"]' && !/flk-/.test(JSON.stringify(build({ photos: { provider: "flickr" } }, { photos: { flickr: { token: "flk-tok-testers" } } }))), fl.albums);
 
 
+// the Weather page: a page like the others (its place in the sidebar = its place in pages), with the cloud icon
+const wx = build({ pages: ["home", "weather", "timer"] });
+const wxTile = mod(wx, "MMM-OpenSky-Sidebar").config.pages.find((p) => p.key === "weather");
+ok("21 Weather page: its module on page 2 and the sidebar button 2nd, labelled Weather with the cloud icon",
+  JSON.stringify(mod(wx, "MMM-pages").config.modules) === JSON.stringify([["MMM-OpenSky-Home"], ["MMM-OpenSky-Weather"], ["MMM-OpenSky-Timer"]]) &&
+  wxTile && wxTile.index === 1 && wxTile.label === "Weather" && wxTile.icon === "cloud", wxTile);
+
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`SUMMARY pass=${passed} fail=${failed}`);

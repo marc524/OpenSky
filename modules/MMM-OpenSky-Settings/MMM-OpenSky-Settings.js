@@ -25,7 +25,7 @@ Module.register("MMM-OpenSky-Settings", {
   getDom() { return document.createElement("div"); },
 
   notificationReceived(n, p) {
-    if (n === "OPENSKY_SETTINGS_OPEN") this.open();
+    if (n === "OPENSKY_SETTINGS_OPEN") this.open(p);
     else if ((n === "OPENSKY_IDLE_RESET" || n === "PAGE_CHANGED") && this.isOpen()) this.close();
     else if (n === "OPENSKY_SCREEN_SLEEP") this.sendSocketNotification("OS_SET_ASLEEP", !!p);
     // another page's volume slider (Music): the volume lives here, so both always agree
@@ -53,6 +53,8 @@ Module.register("MMM-OpenSky-Settings", {
     } else if (n === "OS_SET_PREFS") {
       this.prefs = p;
       if (p.restartNeeded) this.restartNeeded = true;
+      this.cityBusy = false;
+      if (p.citiesChanged) { this.citySearch = null; this.sendNotification("OPENSKY_WEATHER_REFRESH"); }
       if (this.isOpen()) this.renderPrefs();
     } else if (n === "OS_SET_BACKUP") {
       if (this.prefs) this.prefs.status = p.status;
@@ -63,8 +65,11 @@ Module.register("MMM-OpenSky-Settings", {
     } else if (n === "OS_SET_SLEEP_NOW") {
       this.close();
       this.sendNotification("OPENSKY_SLEEP");
+    } else if (n === "OS_SET_CITY_RESULTS") {
+      this.showCityResults(p);
     } else if (n === "OS_SET_NOTICE" && p) {
       window.OpenSkyToast(p.message, p.type || "info");
+      if (this.cityBusy) { this.cityBusy = false; if (this.isOpen()) this.renderPrefs(); }   // a city change was refused
     } else if (n === "OS_SET_SOFT_DIM") {
       this.softDim(p);
     } else if (n === "OS_SET_SYSTEM_RESULT" && p) {
@@ -111,7 +116,10 @@ Module.register("MMM-OpenSky-Settings", {
   /* ---------------- panel ---------------- */
   isOpen() { return !!(this.panel && !this.panel.hidden); },
 
-  open() {
+  // section: "weather" scrolls to that part once it's drawn (the Weather page's "Change" button)
+  open(opts) {
+    this.openSection = (opts && opts.section) || null;
+    this.citySearch = null;
     if (!this.panel) {
       this.panel = document.createElement("div");
       this.panel.className = "ost-overlay";
@@ -271,6 +279,7 @@ Module.register("MMM-OpenSky-Settings", {
         <div class="ost-row"><span class="ost-label">Trash day</span><select class="ost-select" data-pref="trashDay">${[["", "No pickup icons"], ["monday", "Monday"], ["tuesday", "Tuesday"], ["wednesday", "Wednesday"], ["thursday", "Thursday"], ["friday", "Friday"]].map(([v, l]) => `<option value="${v}" ${v === P.prefs.trashDay ? "selected" : ""}>${l}</option>`).join("")}</select></div>
         <div class="ost-note">Calendars, lists and passwords: Set up from your phone (below), which has the keyboard-friendly forms.</div>
       </section>
+      ${this.weatherHtml(P, esc)}
       <section class="ost-section">
         <h3>Backups</h3>
         <div class="ost-row"><span class="ost-label">Every night to</span><select class="ost-select ost-wide" data-backup="destination">${placeOpts.map(([v, l]) => `<option value="${esc(v)}" ${v === (P.backup.destination || "") ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
@@ -334,6 +343,104 @@ Module.register("MMM-OpenSky-Settings", {
     const rb = box.querySelector(".ost-restart [data-act]");
     if (rb) rb.onclick = () => this.system(rb);
     if (window.OpenSkyPicker) window.OpenSkyPicker.enhance(box);
+    this.bindWeather(box, P);
+    if (this.openSection) {
+      const el = box.querySelector(`.ost-${this.openSection}`);
+      this.openSection = null;
+      if (el) setTimeout(() => el.scrollIntoView({ block: "start" }), 50);
+    }
+  },
+
+  /* ---------------- the Weather page's other cities (opensky.json → weather.cities) ---------------- */
+  weatherHtml(P, esc) {
+    const list = P.cities || [], f = this.citySearch, busy = this.cityBusy ? "disabled" : "";
+    return `
+      <section class="ost-section ost-weather">
+        <h3>Weather</h3>
+        <div class="ost-note">Other cities on the Weather page, in this order (up to ${P.maxCities || 6}).${P.pages.includes("weather") ? "" : " Switch the Weather page on under Pages to see them."}</div>
+        ${list.map((c, i) => `
+          <div class="ost-row ost-city" data-i="${i}">
+            <span class="ost-label">${esc(c.title)}</span>
+            <span class="ost-order"><button class="ost-mini" data-cmove="-1" ${i === 0 ? "disabled" : busy} aria-label="Up">▲</button><button class="ost-mini" data-cmove="1" ${i === list.length - 1 ? "disabled" : busy} aria-label="Down">▼</button></span>
+            <button class="ost-btn ost-small ost-city-rm" ${busy}>Remove</button>
+          </div>`).join("") || `<div class="ost-note">No other cities yet.</div>`}
+        ${f ? `
+          <div class="ost-row"><span class="ost-label">Find a city</span><input class="ost-input ost-city-q" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Type a city name, like Portland" value="${esc(f.query)}"><button class="ost-btn ost-city-cancel">Cancel</button></div>
+          <div class="ost-note ost-city-msg"></div>
+          <div class="ost-city-results"></div>`
+        : list.length < (P.maxCities || 6) ? `<div class="ost-buttons"><button class="ost-btn ost-add-city" ${busy}>+ Add a city</button></div>` : ""}
+      </section>`;
+  },
+
+  bindWeather(box, P) {
+    const sec = box.querySelector(".ost-weather");
+    if (!sec) return;
+    const change = (city) => { this.cityBusy = true; this.savePrefs({ city }); this.renderPrefs(); };
+    sec.querySelectorAll(".ost-city").forEach((row) => {
+      const i = Number(row.dataset.i), c = P.cities[i];
+      row.querySelectorAll("[data-cmove]").forEach((b) => { b.onclick = () => change({ move: i, by: Number(b.dataset.cmove) }); });
+      const rm = row.querySelector(".ost-city-rm");
+      rm.onclick = () => {
+        if (!rm.classList.contains("ost-confirm")) { rm.classList.add("ost-confirm"); rm.textContent = "Tap again"; return; }
+        change({ remove: i, name: c.name });
+      };
+    });
+    const add = sec.querySelector(".ost-add-city");
+    if (add) add.onclick = () => { this.citySearch = { query: "", results: [], msg: "Type at least 2 letters, then tap the right place.", reqId: 0 }; this.renderPrefs(); };
+    const q = sec.querySelector(".ost-city-q");
+    if (!q) return;
+    sec.querySelector(".ost-city-cancel").onclick = () => { this.citySearch = null; this.sendNotification("HIDE_KEYBOARD"); this.renderPrefs(); };
+    q.oninput = () => {
+      const f = this.citySearch; if (!f) return;
+      f.query = q.value;
+      clearTimeout(this.citySearchTimer);
+      this.citySearchTimer = setTimeout(() => {
+        const text = f.query.trim();
+        f.results = [];
+        if (text.length < 2) { f.msg = "Type at least 2 letters, then tap the right place."; return this.drawCityResults(); }
+        f.msg = "Searching…";
+        f.reqId = (f.reqId || 0) + 1;
+        this.drawCityResults();
+        this.sendSocketNotification("OS_SET_CITY_SEARCH", { query: text, reqId: f.reqId });
+      }, 350);
+    };
+    q.onkeydown = (e) => { if (e.key === "Enter") { const first = sec.querySelector(".ost-city-pick"); if (first) first.click(); } };
+    this.drawCityResults();
+    // the search box opened just now: focus it, so the on-screen keyboard comes up, and bring it into view
+    if (!q.value) setTimeout(() => { q.focus(); q.scrollIntoView({ block: "center" }); }, 50);
+  },
+
+  showCityResults(p) {
+    const f = this.citySearch;
+    if (!f || !p || p.reqId !== f.reqId) return;   // closed, or an older search
+    f.results = Array.isArray(p.results) ? p.results : [];
+    f.msg = p.error ? `The search isn't working right now (${p.error}).` : f.results.length ? "Tap the right place:" : "No places found. Check the spelling.";
+    f.error = !!p.error || !f.results.length;
+    this.drawCityResults();
+  },
+
+  // only the results under the search box (redrawing the whole section would take the keyboard's focus away)
+  drawCityResults() {
+    const f = this.citySearch, sec = this.panel && this.panel.querySelector(".ost-weather");
+    if (!f || !sec || !sec.querySelector(".ost-city-results")) return;
+    const msg = sec.querySelector(".ost-city-msg");
+    msg.textContent = f.msg || "";
+    msg.classList.toggle("ost-bad", !!f.error);
+    const box = sec.querySelector(".ost-city-results");
+    box.innerHTML = f.results.map((r, i) => `<button class="ost-city-pick" data-i="${i}"><b></b><span></span></button>`).join("");
+    box.querySelectorAll(".ost-city-pick").forEach((b) => {
+      const r = f.results[Number(b.dataset.i)];
+      b.querySelector("b").textContent = r.name;
+      b.querySelector("span").textContent = [r.region, r.country].filter(Boolean).join(", ");
+      b.onclick = () => {
+        if (this.cityBusy) return;
+        this.cityBusy = true;
+        box.querySelectorAll(".ost-city-pick").forEach((x) => { x.disabled = true; });
+        msg.textContent = `Adding ${r.name}…`;
+        this.sendNotification("HIDE_KEYBOARD");
+        this.savePrefs({ city: { add: r } });
+      };
+    });
   },
 
   /* ---------------- add / edit a web page ---------------- */
