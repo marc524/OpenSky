@@ -266,6 +266,8 @@ Module.register("MMM-OpenSky-Settings", {
         <div class="ost-note ost-hex-note">Any color as a code, e.g. your team's color (the # is optional).</div>
         <div class="ost-row"><span class="ost-label">Word game</span><span class="ost-seg" data-seg="wordgame"><button data-v="nyt" class="${P.prefs.wordgame === "nyt" ? "on" : ""}">NYT's daily word</button><button data-v="opensky" class="${P.prefs.wordgame === "opensky" ? "on" : ""}">OpenSky's words</button></span></div>
         <div class="ost-row">${this.toggle("photos", P.prefs.photos)}<span class="ost-label">Photo slideshow on Home</span></div>
+        <div class="ost-row${P.prefs.photos ? "" : " off"}"><span class="ost-label">Photo screensaver</span><select class="ost-select" data-pref="screensaver" ${P.prefs.photos ? "" : "disabled"}>${(() => { const opts = [[0, "Off"], [1, "After 1 minute"], [3, "After 3 minutes"], [5, "After 5 minutes"], [10, "After 10 minutes"], [15, "After 15 minutes"], [30, "After 30 minutes"], [60, "After 1 hour"]]; if (!opts.some(([v]) => v === P.prefs.screensaver)) opts.push([P.prefs.screensaver, `After ${P.prefs.screensaver} minutes`]); return opts.map(([v, l]) => `<option value="${v}" ${v === P.prefs.screensaver ? "selected" : ""}>${l}</option>`).join(""); })()}</select></div>
+        ${P.prefs.photos ? "" : `<div class="ost-note">The screensaver shows the photo slideshow's photos: switch that on to use it.</div>`}
         <div class="ost-row"><span class="ost-label">Trash day</span><select class="ost-select" data-pref="trashDay">${[["", "No pickup icons"], ["monday", "Monday"], ["tuesday", "Tuesday"], ["wednesday", "Wednesday"], ["thursday", "Thursday"], ["friday", "Friday"]].map(([v, l]) => `<option value="${v}" ${v === P.prefs.trashDay ? "selected" : ""}>${l}</option>`).join("")}</select></div>
         <div class="ost-note">Calendars, lists and passwords: Set up from your phone (below), which has the keyboard-friendly forms.</div>
       </section>
@@ -321,6 +323,11 @@ Module.register("MMM-OpenSky-Settings", {
     box.querySelectorAll('[data-seg="wordgame"] button').forEach((b) => { b.onclick = () => this.savePrefs({ wordgame: b.dataset.v }); });
     box.querySelector('.ost-toggle[data-id="photos"]').onclick = () => this.savePrefs({ photos: !P.prefs.photos });
     box.querySelector('[data-pref="trashDay"]').onchange = (e) => this.savePrefs({ trashDay: e.target.value });
+    box.querySelector('[data-pref="screensaver"]').onchange = (e) => {
+      const minutes = Number(e.target.value);
+      this.savePrefs({ screensaver: minutes });
+      this.sendNotification("OPENSKY_SCREENSAVER", { minutes });   // Home applies it now, no restart needed
+    };
     box.querySelectorAll("[data-backup]").forEach((el) => { el.onchange = (e) => this.savePrefs({ backup: { [el.dataset.backup]: el.dataset.backup === "keep" ? Number(e.target.value) : e.target.value } }); });
     box.querySelector('.ost-toggle[data-id="secrets"]').onclick = () => this.savePrefs({ backup: { includeSecrets: !P.backup.includeSecrets } });
     box.querySelector(".ost-backup-now").onclick = (e) => { e.currentTarget.disabled = true; e.currentTarget.textContent = "Backing up…"; this.sendSocketNotification("OS_SET_BACKUP_RUN"); };

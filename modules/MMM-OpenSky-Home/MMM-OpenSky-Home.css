@@ -300,3 +300,28 @@
 .hd-root.hd-no-lists .hd-photo { flex: 1 1 auto; }
 /* Two-weekly recycling gets its own icon */
 .hd-pickup-recycle { color: #2e8bd6; }
+
+/* ---- screensaver: the photos full screen after a few quiet minutes (MMM-OpenSky-Home.js → openSaver) ----
+ * Above popups and the keyboard (99999x), below a ringing timer (1000000), the toast and the night sleep cover.
+ * It copies the evening dim (.ost-dim, on screens without a hardware backlight) into --hd-saver-dim. */
+.hd-saver {
+  position: fixed; inset: 0; z-index: 999000;
+  background: #000; cursor: none;
+  opacity: 0; transition: opacity .45s ease;
+}
+.hd-saver.on { opacity: 1; }
+.hd-saver-photos { position: absolute; inset: 0; }
+.hd-saver .hd-ph-layer { background: #000; gap: 0; }
+.hd-saver .hd-ph-layer.pair { gap: 6px; }
+.hd-saver .hd-ph-cell.cover .hd-ph-img { animation: hd-saver-drift 40s ease-in-out infinite alternate; }   /* a slow drift */
+@keyframes hd-saver-drift { from { transform: scale(1); } to { transform: scale(1.06); } }
+.hd-saver .hd-ph-caption { left: 40px; bottom: 40px; font-size: 20px; padding: 8px 18px; }
+.hd-saver-clock {
+  position: absolute; right: 48px; bottom: 36px; z-index: 2;
+  display: flex; flex-direction: column; align-items: flex-end;
+  color: #fff; text-shadow: 0 2px 14px rgba(0, 0, 0, .55);
+}
+.hd-saver-clock b { font-size: 96px; font-weight: 300; line-height: 1; letter-spacing: -.02em; }
+.hd-saver-clock span { font-size: 26px; font-weight: 600; margin-top: 6px; }
+.hd-saver-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0 20%; color: #9ca3af; font-size: 24px; text-align: center; white-space: pre-line; }
+.hd-saver::after { content: ""; position: absolute; inset: 0; z-index: 3; background: #000; opacity: var(--hd-saver-dim, 0); pointer-events: none; transition: opacity .4s; }

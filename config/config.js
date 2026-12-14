@@ -157,7 +157,9 @@ const PAGES = {
         intervalSeconds: (s.photos && s.photos.intervalSeconds) || 30
       },
       pickup: pickupSchedule(s.pickup),
-      weatherLow: !!(s.weather && s.weather.showLow)   // day tiles: "45° 32°" instead of "45°"
+      weatherLow: !!(s.weather && s.weather.showLow),   // day tiles: "45° 32°" instead of "45°"
+      // photo screensaver after this many minutes without a touch (0 = off); Settings → "Photo screensaver"
+      screensaverMinutes: s.screensaver && Number.isFinite(s.screensaver.minutes) && s.screensaver.minutes >= 0 ? Math.min(240, s.screensaver.minutes) : 3
     }
   }],
   lists: () => [{

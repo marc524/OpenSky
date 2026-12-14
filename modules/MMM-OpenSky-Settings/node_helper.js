@@ -13,7 +13,7 @@
  *   OS_SET_SYSTEM {action: restart-app|update|reboot|shutdown} → OS_SET_SYSTEM_RESULT {action, ok, message}
  *   → OS_SET_SOFT_DIM level (software brightness for the page)
  *   OS_SET_PREFS → OS_SET_PREFS {prefs, pages, places, backup}   (the core opensky.json settings the phone also edits)
- *   OS_SET_PREFS_SAVE {patch} → OS_SET_PREFS {…, restartNeeded}   · OS_SET_BACKUP_RUN → OS_SET_BACKUP {status}
+ *   OS_SET_PREFS_SAVE {patch} → OS_SET_PREFS {…, restartNeeded}   (patch.screensaver: minutes, 0 = off)   · OS_SET_BACKUP_RUN → OS_SET_BACKUP {status}
  * Also runs the nightly automatic backup (lib/backup.js; opensky.json → backup).
  */
 const NodeHelper = require("node_helper");
@@ -288,6 +288,7 @@ module.exports = NodeHelper.create({
         accent: accent.normalize(s.look && s.look.accent) || "peach",   // (checked: it goes into the panel's HTML)
         wordgame: (s.wordgame && s.wordgame.source) === "opensky" ? "opensky" : "nyt",
         photos: !(s.photos && s.photos.enabled === false),
+        screensaver: s.screensaver && Number.isFinite(s.screensaver.minutes) && s.screensaver.minutes >= 0 ? s.screensaver.minutes : 3,
         trashDay: (s.pickup && s.pickup.trashDay) || ""
       },
       // web pages: what the screen needs to list / edit them (a PIN page's address and PIN stay in secrets.json)
@@ -374,6 +375,12 @@ module.exports = NodeHelper.create({
     }
     if ("wordgame" in patch) { s.wordgame = s.wordgame || {}; s.wordgame.source = patch.wordgame === "opensky" ? "opensky" : "nyt"; restartNeeded = true; }
     if ("photos" in patch) { s.photos = s.photos || {}; s.photos.enabled = !!patch.photos; restartNeeded = true; }
+    // the photo screensaver's minutes (0 = off): the screen applies it right away (OPENSKY_SCREENSAVER), no restart
+    if ("screensaver" in patch) {
+      const m = Number(patch.screensaver);
+      if (!Number.isFinite(m) || m < 0 || m > 240) return this.sendSocketNotification("OS_SET_NOTICE", { type: "error", message: "The screensaver time must be 0–240 minutes" });
+      s.screensaver = { ...(s.screensaver || {}), minutes: m };
+    }
     if ("trashDay" in patch) { s.pickup = s.pickup || {}; s.pickup.trashDay = String(patch.trashDay || ""); restartNeeded = true; }
     if (patch.backup && typeof patch.backup === "object") {
       const b = { ...(s.backup || {}), ...patch.backup };

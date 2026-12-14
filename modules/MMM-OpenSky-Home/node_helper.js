@@ -1,6 +1,7 @@
 /* MMM-OpenSky-Home node helper: the photo card.
  * - PHOTO_INIT {provider, folder, usb, url, albums} → sets up the photo source (folder/USB by default, Immich or Flickr)
- * - PHOTO_NEXT → PHOTO {photos: [{id, date, place, portrait}]} | PHOTO_ERROR {message}
+ * - PHOTO_NEXT {to?} → PHOTO {photos: [{id, date, place, portrait}], to} | PHOTO_ERROR {message, to}
+ *   (to: "saver" for the screensaver's photos, so the photo card and the screensaver each get their own)
  * - GET /opensky-photo/<id> → the image (ids are opaque; file paths, Immich keys and Flickr tokens never reach the screen)
  */
 const NodeHelper = require("node_helper");
@@ -31,15 +32,16 @@ module.exports = NodeHelper.create({
       this.settings = p || {};
       this.source = createPhotoSource(this.settings, secret);
     } else if (n === "PHOTO_NEXT") {
-      if (!this.source) return this.sendSocketNotification("PHOTO_ERROR", { message: "Photos aren't set up" });
+      const to = p && p.to === "saver" ? "saver" : undefined;
+      if (!this.source) return this.sendSocketNotification("PHOTO_ERROR", { message: "Photos aren't set up", to });
       try {
-        this.sendSocketNotification("PHOTO", await this.source.next());
+        this.sendSocketNotification("PHOTO", { ...(await this.source.next()), to });
       } catch (e) {
         const folder = ["immich", "flickr"].includes(this.settings.provider) ? null : (this.settings.folder || "~/Pictures");
         const message = /no photos/.test(e.message) && folder
           ? `Add photos from your phone\nSettings → Set up from your phone → Photos\nor put them in ${folder} on the Pi${this.settings.usb !== false ? ", or a folder named OpenSky on a USB stick" : ""}`
           : e.message;
-        this.sendSocketNotification("PHOTO_ERROR", { message });
+        this.sendSocketNotification("PHOTO_ERROR", { message, to });
       }
     }
   }

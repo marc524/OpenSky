@@ -68,6 +68,7 @@
 
 /* pages, look & extras, backups */
 .ost-page.off .ost-label { color: #9ca3af; }
+.ost-row.off .ost-label { color: #9ca3af; }   /* a choice that needs another one switched on first */
 .ost-order { display: flex; gap: 6px; margin-left: auto; }
 .ost-page .ost-toggle { margin-left: 8px; }
 .ost-page:not(:has(.ost-order button)) .ost-toggle { margin-left: auto; }

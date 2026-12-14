@@ -228,6 +228,13 @@ In `opensky.json`: `{ "name": "Shared", "type": "caldav", "color": "green" }`. T
   for the whole photostream. Sign in from your phone: Set up from your phone → **Photos** → *Flickr* (a free Flickr key, once),
   then pick albums there. The key and sign-in are kept in `secrets.json → photos.flickr`. See [flickr.md](flickr.md).
 - `"enabled": false`: no photo card.
+- **Screensaver:** after a few minutes without a touch, the same photos fill the whole screen, with the time and date.
+  A touch closes it (that touch does nothing else). It waits while a timer is running, and stays off while the screen
+  sleeps at night. Change the time on the screen: Settings → Look & extras → **Photo screensaver** (applies right away).
+  ```json
+  "screensaver": { "minutes": 3 }
+  ```
+  `3` is the default; `0` turns it off. It needs the photo slideshow switched on.
 
 ## Trash and recycling day
 ```json

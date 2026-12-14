@@ -101,6 +101,11 @@ ok("18 the Pi's rule (lib/accent.js) and the screen/phone's (OpenSkyAccent) agre
   SA.light("#fff4cc") && SA.light("#ffffff") && !SA.light("#e8663f") && !SA.light("#1d4ed8"));
 delete global.window; delete global.document;
 
+// the photo screensaver: 3 minutes unless set; 0 = off; nonsense → 3; capped at 4 hours
+const saverIn = (v) => mod(build(v === undefined ? {} : { screensaver: { minutes: v } }), "MMM-OpenSky-Home").config.screensaverMinutes;
+ok("20 screensaver minutes reach the Home module (3 by default, 0 = off, nonsense → 3, at most 240)",
+  saverIn(undefined) === 3 && saverIn(10) === 10 && saverIn(0) === 0 && saverIn("x") === 3 && saverIn(-5) === 3 && saverIn(9999) === 240, [saverIn(undefined), saverIn(10), saverIn(0), saverIn("x"), saverIn(-5), saverIn(9999)]);
+
 // Flickr: the chosen albums' ids reach the Home module; the key and the sign-in never do
 const fl = mod(build({ photos: { provider: "flickr", albums: [{ id: "72157001", title: "Beach" }, "72157002", { id: "x/../y" }] } },
   { photos: { flickr: { apiKey: "flk-key-testers", apiSecret: "flk-sec-testers", token: "flk-tok-testers", tokenSecret: "flk-ts-testers" } } }), "MMM-OpenSky-Home").config.photos;

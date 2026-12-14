@@ -14,6 +14,9 @@
  *   text → OPENSKY_LIST_EDIT {source, listId, item}. No lists → the photo card takes the whole right side.
  * Photo card: a folder / USB stick (default), Immich or Flickr, via the node helper (/opensky-photo/<id>).
  *   Crossfades every photos.intervalSeconds, tap = next, pauses while another page is shown.
+ * Screensaver: after screensaverMinutes without a touch (Settings → "Photo screensaver"; 0 = off) the same photos
+ *   fill the whole screen, with the time. A touch closes it (that touch does nothing else). Not while a timer runs,
+ *   the screen sleeps at night, or the phone pairing card is up. OPENSKY_SCREENSAVER {minutes} changes it live.
  */
 Module.register("MMM-OpenSky-Home", {
   defaults: {
@@ -23,13 +26,15 @@ Module.register("MMM-OpenSky-Home", {
     maxEventsPerDay: 4,
     eventColors: null,           // calendar.colors from opensky.json
     photos: { enabled: true, provider: "folder", folder: null, usb: true, url: null, intervalSeconds: 30 },
-    pickup: null                 // resolved pickup schedule (see lib/client/pickup.js); null = no icons
+    pickup: null,                // resolved pickup schedule (see lib/client/pickup.js); null = no icons
+    screensaverMinutes: 3        // photo screensaver after this long without a touch; 0 = off
   },
 
   getStyles() { return ["modules/opensky-lib/client/list-columns.css", "MMM-OpenSky-Home.css"]; },
   getScripts() { return ["modules/opensky-lib/client/opensky-client.js", "modules/opensky-lib/client/pickup.js"]; },
 
   start() {
+    setInterval(() => this.checkSaver(), 5 * 1000);
     this.pools = new Map();      // sender identifier → events
     this.lists = new Map();      // list provider → lists
     this.weekOffset = 0;
@@ -82,6 +87,10 @@ Module.register("MMM-OpenSky-Home", {
       this.render();
       this.startPhotos();
       this.sendNotification("OPENSKY_LISTS_REFRESH");
+    } else if (n === "OPENSKY_SCREENSAVER" && payload && Number.isFinite(Number(payload.minutes))) {
+      this.config.screensaverMinutes = Number(payload.minutes);
+    } else if (n === "OPENSKY_SCREEN_SLEEP" && payload) {
+      this.closeSaver(true);
     } else if (n === "OPENSKY_IDLE_RESET") {
       if (this.weekOffset !== 0) { this.weekOffset = 0; this.renderCalendar(); }
     } else if (n === "PAGE_CHANGED") {
@@ -171,6 +180,13 @@ Module.register("MMM-OpenSky-Home", {
   },
 
   socketNotificationReceived(n, p) {
+    if (p && p.to === "saver") {   // the screensaver's own photos (the card's keep their own turn)
+      this.saverPending = 0;
+      if (!this.saver) return;
+      if (n === "PHOTO") this.showPhoto(p, this.saver.querySelector(".hd-saver-photos"));
+      else if (n === "PHOTO_ERROR" && p.message && !this.saver.querySelector(".hd-ph-layer")) this.saver.querySelector(".hd-saver-msg").textContent = p.message;
+      return;
+    }
     if (n === "PHOTO") this.showPhoto(p);
     else if (n === "PHOTO_ERROR") {
       this.photoPending = 0;
@@ -179,16 +195,79 @@ Module.register("MMM-OpenSky-Home", {
     }
   },
 
+  /* ======================= screensaver ======================= */
+  saverMinutes() { const m = Number(this.config.screensaverMinutes); return Number.isFinite(m) && m >= 0 ? m : 3; },
+
+  checkSaver() {
+    if (this.saver || !this.photosOn() || !(this.saverMinutes() > 0)) return;
+    const sb = MM.getModules().withClass("MMM-OpenSky-Sidebar")[0];
+    if (!sb || sb.isAsleep() || sb.idleSeconds() < this.saverMinutes() * 60) return;
+    if (sb.timerBusy()) return;                                   // a running timer stays in view
+    if (document.querySelector(".osu-host .osu-overlay")) return;  // the phone pairing card is up (setting up from a phone)
+    this.openSaver();
+  },
+
+  openSaver() {
+    if (!this.photoInit) this.startPhotos();   // (sets up the photo source if Home hasn't yet)
+    const el = document.createElement("div");
+    el.className = "hd-saver";
+    el.innerHTML = `<div class="hd-saver-photos"></div><div class="hd-saver-msg"></div><div class="hd-saver-clock"><b></b><span></span></div>`;
+    document.body.appendChild(el);
+    this.saver = el;
+    // a touch closes it; the element stays a moment so the rest of that touch (the click) lands on nothing
+    const close = (e) => { e.preventDefault(); e.stopPropagation(); this.closeSaver(); };
+    ["pointerdown", "touchstart", "mousedown", "wheel"].forEach((ev) => el.addEventListener(ev, close, { passive: false }));
+    this.saverKey = () => this.closeSaver();
+    document.addEventListener("keydown", this.saverKey, true);
+    this.sendNotification("HIDE_KEYBOARD");
+    this.saverClock();
+    this.saverTimers = [
+      setInterval(() => this.saverClock(), 10 * 1000),
+      setInterval(() => this.saverNext(), Math.max(5, this.config.photos.intervalSeconds || 30) * 1000)
+    ];
+    this.saverNext();
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
+  },
+
+  saverNext() {
+    if (this.saverPending && Date.now() - this.saverPending < 20000) return;   // one request at a time
+    this.saverPending = Date.now();
+    this.sendSocketNotification("PHOTO_NEXT", { to: "saver" });
+  },
+
+  saverClock() {
+    if (!this.saver) return;
+    const now = new Date(), loc = this.locale();
+    this.saver.querySelector(".hd-saver-clock b").textContent = now.toLocaleTimeString(loc, { hour: "numeric", minute: "2-digit", hour12: !(typeof config !== "undefined" && config.timeFormat === 24) });
+    this.saver.querySelector(".hd-saver-clock span").textContent = now.toLocaleDateString(loc, { weekday: "long", month: "long", day: "numeric" });
+    const dim = document.querySelector(".ost-dim");   // the evening dim on screens without a backlight: keep it
+    this.saver.style.setProperty("--hd-saver-dim", dim ? getComputedStyle(dim).opacity : "0");
+  },
+
+  closeSaver(now = false) {
+    const el = this.saver;
+    if (!el) return;
+    this.saver = null; this.saverPending = 0;
+    (this.saverTimers || []).forEach(clearInterval);
+    document.removeEventListener("keydown", this.saverKey, true);
+    el.classList.remove("on");
+    setTimeout(() => el.remove(), now ? 0 : 450);
+  },
+
   // Preload, then crossfade. Two portrait photos → side by side, each filling its half. A single photo close to the
   // card's shape fills the card; any other single photo is shown whole on a blurred copy of itself (no cropped heads).
-  showPhoto(p) {
-    const card = this.root && this.root.querySelector(".hd-photo");
+  // target: the photo card, or the screensaver.
+  showPhoto(p, target) {
+    const saver = !!target;
+    const card = target || (this.root && this.root.querySelector(".hd-photo"));
+    const done = () => { if (saver) this.saverPending = 0; else this.photoPending = 0; };
     const photos = ((p && p.photos) || []).filter((ph) => ph && ph.id).slice(0, 2);
-    if (!card || !photos.length) { this.photoPending = 0; return; }
+    if (!card || !photos.length) { done(); return; }
     const url = (ph) => `/opensky-photo/${encodeURIComponent(ph.id)}`;
     const load = (ph) => new Promise((resolve, reject) => { const img = new Image(); img.onload = () => resolve(img); img.onerror = reject; img.src = url(ph); });
     Promise.all(photos.map(load)).then((imgs) => {
-      this.photoPending = 0;
+      done();
+      if (saver && !card.isConnected) return;   // closed while loading
       const box = card.getBoundingClientRect();
       const layer = document.createElement("div");
       layer.className = "hd-ph-layer" + (photos.length === 2 ? " pair" : "");
@@ -208,7 +287,8 @@ Module.register("MMM-OpenSky-Home", {
       card.appendChild(layer);
       requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.add("shown")));
       setTimeout(() => { [...card.querySelectorAll(".hd-ph-layer")].slice(0, -1).forEach((l) => l.remove()); card.querySelector(".hd-photo-empty")?.remove(); }, 1200);
-    }).catch(() => { this.photoPending = 0; });
+      if (saver && this.saver) this.saver.querySelector(".hd-saver-msg").textContent = "";
+    }).catch(done);
   },
 
   photoCaption(p) {

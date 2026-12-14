@@ -61,6 +61,18 @@ const notice = () => (sent.filter(([n]) => n === "OS_SET_NOTICE").pop() || [])[1
   const now = JSON.parse(read(process.env.OPENSKY_SETTINGS));
   ok("6 fixed → the change is saved and everything else kept", now.look.accent === "green" && now.family.name === "The Testers" && now.pages.length === 3);
 
+  // 7-9 the photo screensaver's minutes: 3 until changed, saved without a restart, nonsense refused
+  sent.length = 0;
+  await h.socketNotificationReceived("OS_SET_PREFS", {});
+  const prefs = () => (sent.filter(([n]) => n === "OS_SET_PREFS").pop() || [])[1] || {};
+  ok("7 screensaver: after 3 minutes until it's changed", prefs().prefs && prefs().prefs.screensaver === 3, prefs().prefs);
+  sent.length = 0;
+  await h.socketNotificationReceived("OS_SET_PREFS_SAVE", { patch: { screensaver: 10 } });
+  ok("8 screensaver set to 10 minutes: saved, everything else kept, no restart asked for",
+    JSON.parse(read(process.env.OPENSKY_SETTINGS)).screensaver.minutes === 10 && JSON.parse(read(process.env.OPENSKY_SETTINGS)).look.accent === "green" && prefs().prefs.screensaver === 10 && !prefs().restartNeeded, prefs().restartNeeded);
+  await h.socketNotificationReceived("OS_SET_PREFS_SAVE", { patch: { screensaver: "soon" } });
+  ok("9 screensaver set to nonsense → refused, the 10 minutes kept", JSON.parse(read(process.env.OPENSKY_SETTINGS)).screensaver.minutes === 10 && /0–240/.test((notice() || {}).message || ""), notice());
+
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(`SUMMARY pass=${passed} fail=${failed}`);
   process.exit(failed ? 1 : 0);
