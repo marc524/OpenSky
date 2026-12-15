@@ -484,6 +484,27 @@ minutes in the air (5 in the last half hour); not at all once it's at the gate. 
 inside the free $5. The panel shows this month's checks. Tracked flights are kept in `flights.json` next to
 `opensky.json` (part of backups).
 
+## Night Sky
+The **Night Sky** page shows the sky over your town right now: stars, constellations, planets, the Moon and the Milky
+Way, turning slowly (a full turn in 30 minutes). Drag it to look around. It needs your town (phone setup → Your family →
+Town) and nothing else: the sky is worked out on the screen, nothing is fetched. Switch it on in Settings → Pages or on
+the phone under Pages. It only runs while the page is showing.
+
+A card in the top right corner gives the next **sunrise**, **sunset**, **moonrise** and **moonset** ("tomorrow" once
+today's has passed; once a month the Moon has no rise or set on a day, and it says None) and the **Moon's phase**, with a
+small picture and how much of it is lit. Under each pair, **Daylight** is how long the Sun is up that day (today's, or
+tomorrow's after sunset) and **Moonlight** how long the Moon is above the horizon (now, if it's up, or next time). These are worked out on the screen too (with
+[SunCalc](https://github.com/mourner/suncalc), BSD-2-Clause).
+
+To stop the turning:
+
+```json
+"planetarium": { "rotate": false }
+```
+
+(From [MMM-Planetarium](https://github.com/MMRIZE/MMM-Planetarium) by MMRIZE, MIT, which draws with Stuart Lowe's
+[VirtualSky](https://github.com/slowe/VirtualSky).)
+
 ## Photos
 ```json
 "photos": { "enabled": true, "provider": "folder", "folder": "~/Pictures", "usb": true, "intervalSeconds": 30 }

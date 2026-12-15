@@ -54,6 +54,7 @@ const PAGE_INFO = {
   weather: { label: "Weather", icon: "cloud" },
   surveillance: { label: "Cameras", icon: "video" },
   radar: { label: "Flights", icon: "plane" },   // (key radar; the family sees Flights)
+  planetarium: { label: "Night Sky", icon: "sky" },
   timer: { label: "Timer" },
   music: { label: "Music" }
 };
@@ -306,6 +307,18 @@ const PAGES = {
       longitude: Number.isFinite((s.location || {}).longitude) ? s.location.longitude : null,
       locationLabel: typeof (s.location || {}).name === "string" ? s.location.name.slice(0, 60) : "",
       rangeMiles: s.radar && Number.isFinite(s.radar.rangeMiles) && s.radar.rangeMiles >= 1 && s.radar.rangeMiles <= 250 ? s.radar.rangeMiles : 25
+    }
+  }],
+  // the sky over home right now (VirtualSky, drawn in the browser; nothing fetched); opensky.json → planetarium.rotate
+  // (default true) turns the slow turning off
+  planetarium: () => [{
+    module: "MMM-OpenSky-Planetarium",
+    position: "fullscreen_above",
+    config: {
+      latitude: Number.isFinite((s.location || {}).latitude) ? s.location.latitude : null,
+      longitude: Number.isFinite((s.location || {}).longitude) ? s.location.longitude : null,
+      locationLabel: typeof (s.location || {}).name === "string" ? s.location.name.slice(0, 60) : "",
+      rotate: !(s.planetarium && s.planetarium.rotate === false)
     }
   }],
   timer: () => [{

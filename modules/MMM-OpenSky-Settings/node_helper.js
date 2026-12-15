@@ -289,7 +289,7 @@ module.exports = NodeHelper.create({
     const s = this.readSettings();
     const names = { home: "Home", calendar: "Calendar", lists: "Lists", countdowns: "Countdowns", chores: "Chores", reminders: "Reminders",
       ...(s.meals && ["local", "mealie", "both"].includes(s.meals.provider) ? { meals: "Meals" } : {}),   // (the Meals page needs a meal plan: phone setup → Meals)
-      wordgame: "Games", weather: "Weather", surveillance: "Cameras", radar: "Flights", timer: "Timer", music: "Music" };
+      wordgame: "Games", weather: "Weather", surveillance: "Cameras", radar: "Flights", planetarium: "Night Sky", timer: "Timer", music: "Music" };
     for (const [k, e] of Object.entries(s.embeds || {})) names[k] = (e && e.title) || k;
     const pages = Array.isArray(s.pages) ? s.pages.filter((p) => names[p]) : ["home", "timer"];
     this.sendSocketNotification("OS_SET_PREFS", {
@@ -356,7 +356,7 @@ module.exports = NodeHelper.create({
       if (!url) err("Please type the page's address");
       key = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "web";
       if (/^[^a-z]/.test(key)) key = `web-${key}`;
-      const taken = ["home", "calendar", "lists", "countdowns", "chores", "reminders", "meals", "wordgame", "weather", "surveillance", "radar", "timer", "music", "settings"];
+      const taken = ["home", "calendar", "lists", "countdowns", "chores", "reminders", "meals", "wordgame", "weather", "surveillance", "radar", "planetarium", "timer", "music", "settings"];
       while (s.embeds[key] || taken.includes(key)) key += "-2";
       s.pages.splice(Math.max(1, s.pages.length - (s.pages[s.pages.length - 1] === "timer" ? 1 : 0)), 0, key);
     }

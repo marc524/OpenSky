@@ -231,5 +231,14 @@ ok("37 flight pills: the header knows the Flights page's index (2 here), null wi
   mod(rd, "MMM-OpenSky-Header").config.flightsPage === 2 && mod(build({ pages: ["home"] }), "MMM-OpenSky-Header").config.flightsPage === null,
   mod(rd, "MMM-OpenSky-Header").config.flightsPage);
 
+// Night Sky (key planetarium): a page with the town's place; it turns unless planetarium.rotate is false
+const pl = build({ pages: ["home", "radar", "planetarium"], location: { name: "Testville, Ohio", latitude: 40.5, longitude: -82.25 } });
+const plm = mod(pl, "MMM-OpenSky-Planetarium"), plTile = mod(pl, "MMM-OpenSky-Sidebar").config.pages.find((p) => p.key === "planetarium");
+const plStill = mod(build({ pages: ["home", "planetarium"], planetarium: { rotate: false } }), "MMM-OpenSky-Planetarium");
+ok("38 Night Sky page (key planetarium): its module on page 3 with the town's latitude/longitude and name, turning; the button labelled Night Sky with the sky icon; no town → null; rotate: false → still",
+  JSON.stringify(mod(pl, "MMM-pages").config.modules[2]) === '["MMM-OpenSky-Planetarium"]' && plTile && plTile.label === "Night Sky" && plTile.icon === "sky"
+  && plm.config.latitude === 40.5 && plm.config.longitude === -82.25 && plm.config.locationLabel === "Testville, Ohio" && plm.config.rotate === true
+  && plStill.config.latitude === null && plStill.config.rotate === false, plm);
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`SUMMARY pass=${passed} fail=${failed}`);
