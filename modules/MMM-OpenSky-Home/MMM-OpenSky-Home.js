@@ -647,6 +647,9 @@ Module.register("MMM-OpenSky-Home", {
       <div class="hd-nw-list"></div>`;
     tile.querySelector(".hd-nw-title").textContent = later ? "Later This Week" : "Next Week";
     const list = tile.querySelector(".hd-nw-list");
+    // several days in one list: by day first (an all-day event on Friday comes after Thursday's), then all-day, then time
+    const dayOf = (ev) => Math.max(from.getTime(), this.dayStart(new Date(ev.startDate)).getTime());
+    events = [...events].sort((a, b) => (dayOf(a) - dayOf(b)) || (b.allDay - a.allDay) || (a.startDate - b.startDate));
     const show = (count) => {
       list.innerHTML = "";
       events.slice(0, count).forEach((ev) => {
