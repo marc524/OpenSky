@@ -170,8 +170,8 @@ Module.register("MMM-OpenSky-Weather", {
     if (W && hrs) {
       const ahead = hrs.slice(0, 13);   // the next 12 hours: what to wear when going out
       const chip = W.chipFor(Math.min(...ahead.map((h) => h.temp)), Math.max(...ahead.map((h) => h.rain || 0)), units);
-      const rain = W.rainStrip(hrs, opts);
-      tips = `<div class="wx-now-tips"><span class="wx-chip wx-chip-${chip.key}">${esc(chip.label)}</span>${rain ? `<span class="wx-chip wx-chip-sky">${this.dropSvg()}${esc(rain.max >= 20 && rain.max < 40 ? `${rain.text} (${rain.max}%)` : rain.text)}</span>` : ""}</div>`;
+      const rain = W.rainStrip(hrs, { ...opts, now: n.id });
+      tips = `<div class="wx-now-tips"><span class="wx-chip wx-chip-${chip.key}">${esc(chip.label)}</span>${rain ? `<span class="wx-chip wx-chip-sky">${this.dropSvg()}${esc(!rain.now && rain.max >= 20 && rain.max < 40 ? `${rain.text} (${rain.max}%)` : rain.text)}</span>` : ""}</div>`;
     }
     // the box's colors: clear-day, cloudy, rain, snow or night
     const sky = W && n.id != null ? W.skyKind(n.id, n.day) : "clear-day";
@@ -231,10 +231,10 @@ Module.register("MMM-OpenSky-Weather", {
     }).join("");
     const step = hrs.length > 16 ? 3 : 2;
     const ticks = hrs.map((h, i) => (i % step ? "" : `<span class="wx-tick" style="left:${cv.pts[i].x}%">${i === 0 ? "Now" : W.hourLabel(h.hour, opts.hour12)}</span>`)).join("");
-    const rs = W.rainStrip(hrs, opts);
+    const rs = W.rainStrip(hrs, { ...opts, now: this.wx.now && this.wx.now.id });
     const rain = rs ? `
         <div class="wx-rainline">
-          <span class="wx-rainline-label">Rain chance</span>
+          <span class="wx-rainline-label">Rain/snow chance</span>
           <span class="wx-rainline-bar"><i style="width:${Math.max(3, rs.max)}%"></i></span>
           <b class="wx-rainline-text">${rs.text}${rs.max >= 20 ? ` · ${rs.max}%` : ""}</b>
         </div>` : "";

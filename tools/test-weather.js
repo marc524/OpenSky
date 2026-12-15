@@ -111,7 +111,15 @@ const fakeFetch = async (url) => { asked.push(url); return { ok: true, json: asy
     && C.chipFor(70, 0, "imperial").key === "light" && C.chipFor(5, 0, "metric").key === "coat" && C.chipFor(18, 0, "metric").key === "light"
     && /warm coat/.test(C.sentence(cold, { units: "imperial" })) && /Warming to 36° around noon/.test(C.sentence(cold, { units: "imperial" }))
     && /umbrella/.test(C.sentence(hrs([50, 52, 53], [0, 0, 70]), { units: "imperial" })) && C.condLabel(803, 31, true, "imperial") === "Cloudy and freezing"
-    && C.rainStrip(cold).text === "Dry all day", C.sentence(cold, { units: "imperial" }));
+    && C.rainStrip(cold).text === "Dry next 13 hours", C.sentence(cold, { units: "imperial" }));
+
+  // 12b rain or snow: snow when the wet hours' weather is snow; "… now" while it's falling (opts.now); words for snow
+  const snowy = hrs([30, 30, 29, 29], [10, 30, 45, 25]).map((x, i) => (i ? { ...x, id: 600 } : x));
+  ok("12b rain strip: 'Snow around 11 AM' for snow, 'Rain around …' for rain, 'Snow now' / 'Rain now' while falling, snow in the sentence",
+    C.rainStrip(snowy).text === "Snow around 11 AM" && C.rainStrip(hrs([50, 50, 50], [0, 30, 50])).text === "Rain around 11 AM"
+    && C.rainStrip(cold, { now: 600 }).text === "Snow now" && C.rainStrip(cold, { now: 500 }).text === "Rain now"
+    && /Snow is likely around 10 AM\./.test(C.sentence(snowy.map((x) => ({ ...x, rain: x.rain + 20 })), { units: "imperial" })),
+    { s: C.rainStrip(snowy), r: C.rainStrip(hrs([50, 50, 50], [0, 30, 50])), sent: C.sentence(snowy.map((x) => ({ ...x, rain: x.rain + 20 })), { units: "imperial" }) });
 
   // 13 "Plan around it": from 9 AM, the rest of today in parts, then tomorrow, each with what to wear
   const day = hrs(Array.from({ length: 24 }, (_, i) => (i < 6 ? 30 + i : 36 - i / 2)));
