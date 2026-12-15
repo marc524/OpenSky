@@ -140,7 +140,8 @@ Module.register("MMM-OpenSky-Home", {
       if (!tile._fill || tile.getBoundingClientRect().height === 0) return;
       const inner = () => tile.getBoundingClientRect().bottom - parseFloat(getComputedStyle(tile).paddingBottom);
       const over = () => { const last = tile.querySelector(".hd-day-events").lastElementChild; return last && last.getBoundingClientRect().bottom > inner() + 0.5; };
-      while (tile._max > 1 && over()) tile._fill(tile._max - 1);
+      // one event fewer at a time (then a "+N more" line): 2 events that don't fit become 1 + "+1 more", not "+2 more"
+      while (tile._shown > 0 && over()) tile._fillEvents(tile._shown - 1);
     });
     const nw = this.root.querySelector(".hd-nextweek");
     if (nw && nw.getBoundingClientRect().height) {   // next week: drop rows from the end that don't fit
@@ -509,7 +510,12 @@ Module.register("MMM-OpenSky-Home", {
   // (shown in the day's usual order).
   eventsThatFit(events, max) {
     if (events.length <= max) return events;
-    const room = max - 1;                                  // the last line is "+N more"
+    return this.pickEvents(events, max - 1);               // the last line is "+N more"
+  },
+
+  // room events of a day: the coming ones first, then the latest of those that are over (kept in the day's order)
+  pickEvents(events, room) {
+    if (room >= events.length) return events;
     const coming = events.filter((ev) => !this.isOver(ev)).slice(0, room);
     const over = events.filter((ev) => this.isOver(ev)), spare = room - coming.length;
     const keep = new Set([...coming, ...(spare > 0 ? over.slice(-spare) : [])]);
@@ -565,9 +571,8 @@ Module.register("MMM-OpenSky-Home", {
       <div class="hd-day-count"><span>${events.length ? `${events.length} event${events.length > 1 ? "s" : ""}` : ""}</span>${this.pickupIcons(day)}</div>
       <div class="hd-day-events"></div>`;
     const list = tile.querySelector(".hd-day-events");
-    tile._fill = (max) => {   // up to max lines (the last one "+N more" when they don't all fit)
+    const show = (shown) => {
       list.innerHTML = "";
-      const shown = this.eventsThatFit(events, max);
       shown.forEach((ev) => list.appendChild(this.eventPill(ev, day)));
       if (events.length > shown.length) {
         const more = document.createElement("button");
@@ -575,8 +580,10 @@ Module.register("MMM-OpenSky-Home", {
         more.textContent = `+${events.length - shown.length} more`;
         list.appendChild(more);
       }
-      tile._max = max;
+      tile._shown = shown.length;
     };
+    tile._fill = (max) => show(this.eventsThatFit(events, max));   // up to max lines (the last one "+N more" when they don't all fit)
+    tile._fillEvents = (n) => show(this.pickEvents(events, n));     // n events (and "+N more" for the rest)
     tile._fill(this.config.maxEventsPerDay);
     tile.onclick = (e) => { if (!e.target.closest(".hd-event")) this.sendNotification("CALENDAR_DAY_CLICKED", { date: day.getTime(), events }); };
     return tile;
