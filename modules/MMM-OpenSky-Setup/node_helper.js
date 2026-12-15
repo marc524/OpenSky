@@ -27,6 +27,9 @@
  *   Countdown photos (lib/countdowns.js): POST /api/countdowns/photo?id=<countdown id> (the raw image as the body, or &from=
  *     <photo library id>) · POST /api/countdowns/photo/delete {id} · GET /api/countdowns/photo/<id>. The countdown itself is
  *     saved with the rest of opensky.json.
+ *   Tracked flights (lib/flights.js, FlightAware): GET /api/flights → {keySet, flights, usage} · POST /api/flights/add
+ *     {ident, date, label} · POST /api/flights/remove {id} (right away, not with Save; the key itself is saved with Save as
+ *     secrets.json → flightaware.apiKey)
  *   GET /api/backup[?secrets=1] (a download: settings + on-device data, passwords only when asked) · POST /api/restore {backup}
  */
 const NodeHelper = require("node_helper");
@@ -46,6 +49,7 @@ const synology = require(path.join(global.root_path || process.cwd(), "modules",
 const chores = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "chores.js"));
 const reminders = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "reminders.js"));
 const music = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "music.js"));
+const flights = require(path.join(global.root_path || process.cwd(), "modules", "opensky-lib", "flights.js"));
 
 const DRY = process.env.OPENSKY_DRY_RUN === "1";
 const MM_CONFIG = path.join(global.root_path || process.cwd(), "config");
@@ -64,7 +68,7 @@ const STATIC = {
 };
 const CODE_MINUTES = 10, IDLE_MINUTES = 30;
 // secrets the phone may set (dotted paths under these)
-const SECRET_ROOTS = ["weather.openweathermap.", "lists.todoist.", "homeassistant.", "mealie.", "photos.immich.", "calendar.sources.", "calendar.caldav.", "embeds.", "chores.", "cameras."];
+const SECRET_ROOTS = ["weather.openweathermap.", "lists.todoist.", "homeassistant.", "mealie.", "photos.immich.", "calendar.sources.", "calendar.caldav.", "embeds.", "chores.", "cameras.", "flightaware."];
 
 // the Music add-on's speakers, installed by `opensky addon music` (tests: OPENSKY_MUSIC_INSTALLED=spotify,airplay)
 function musicInstalled() {
@@ -337,6 +341,10 @@ module.exports = NodeHelper.create({
         }
         writeJson(SECRETS, cur, 0o600);
       }
+      // a new FlightAware key or a higher monthly limit: flights that stopped on an error are checked again
+      if (changes.some(([k]) => k.startsWith("flightaware.")) || JSON.stringify((before.flights || {}).monthlyLimit) !== JSON.stringify((settings.flights || {}).monthlyLimit)) {
+        try { flights.retryErrors(); } catch (e) { console.error(`[OpenSky] phone setup: flights: ${e.message}`); }
+      }
       console.log("[OpenSky] phone setup: settings saved");
       this.sendSocketNotification("OS_SETUP_SAVED", {});
       return this.send(res, 200, { ok: true, secretsSet: secretPaths(readJson(SECRETS, {})), shown: shownSecrets(readJson(SECRETS, {})) });
@@ -513,6 +521,17 @@ module.exports = NodeHelper.create({
         }
         return this.send(res, 200, { cameras: r.cameras, url: r.url, user: creds.user });
       } catch (e) { return this.send(res, e.status === 502 ? 502 : e.status === 409 ? 409 : 400, { error: e.message }); }   // (never 401: the phone reads that as "not paired")
+    }
+
+    // Tracked flights: listed, added and removed right away (the FlightAware key and the monthly limit go with Save)
+    if (url.pathname === "/api/flights" && req.method === "GET") return this.send(res, 200, flights.state());
+    if ((url.pathname === "/api/flights/add" || url.pathname === "/api/flights/remove") && req.method === "POST") {
+      const b = (await this.body(req)) || {};
+      try {
+        if (url.pathname.endsWith("/add")) { flights.add({ ident: b.ident, date: b.date, label: b.label }); console.log("[OpenSky] phone setup: a flight was added"); }
+        else flights.remove(String(b.id || ""));
+        return this.send(res, 200, flights.state());
+      } catch (e) { return this.send(res, e.status === 400 ? 400 : 500, { error: e.status === 400 ? e.message : "Couldn't save the flight" }); }
     }
 
     // a countdown's photo: set right away (the countdown itself is saved with everything else on Finish)

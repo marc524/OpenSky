@@ -4,6 +4,8 @@
  * - GAME_FETCH {key, league, team, ymd} → GAME_RESULT {key, ok, event|null}: ESPN's public scoreboard (key = which of
  *   the header's teams). ESPN refuses requests from the page itself (browser origin) but not from the server. Teams in
  *   the same league share one fetch of that day's scoreboard (kept 20 seconds).
+ * - Flight tracking (lib/flights.js): this helper runs the Pi's one FlightAware checker (the top bar is always there)
+ *   and sends FLIGHTS {state} after FLIGHTS_HELLO and whenever a flight changes: the travel-day pills.
  */
 const NodeHelper = require("node_helper");
 const path = require("path");
@@ -12,6 +14,7 @@ const path = require("path");
 const lib = (f) => require(path.join(global.root_path, "modules", "opensky-lib", f));
 const { fetchWeather } = lib("weather.js");
 const { secret } = lib("secrets.js");
+const flights = lib("flights.js");
 
 // OpenSky league name → ESPN "sport/league" path
 const LEAGUES = {
@@ -23,7 +26,16 @@ const LEAGUES = {
 const BOARD_MS = 20 * 1000;
 
 module.exports = NodeHelper.create({
-  start() { this.boards = new Map(); },   // "path|ymd" → { at, data: Promise }
+  start() {
+    this.boards = new Map();   // "path|ymd" → { at, data: Promise }
+    if (process.env.OPENSKY_FLIGHTS_CHECKER !== "0") flights.service();
+    this.onFlights = () => this.sendFlights();
+    flights.bus.on("change", this.onFlights);
+  },
+
+  sendFlights() {
+    try { this.sendSocketNotification("FLIGHTS", flights.state()); } catch (e) { console.error(`[OpenSky] flights: ${e.message}`); }
+  },
 
   // one fetch of a league's scoreboard for a day, shared by the teams asking within BOARD_MS
   scoreboard(path, ymd) {
@@ -42,6 +54,7 @@ module.exports = NodeHelper.create({
   },
 
   async socketNotificationReceived(n, p) {
+    if (n === "FLIGHTS_HELLO") return this.sendFlights();
     if (n === "WEATHER_FETCH") {
       try {
         const w = await fetchWeather({ ...p, apiKey: secret("weather.openweathermap.apiKey") });

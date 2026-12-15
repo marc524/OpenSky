@@ -52,6 +52,7 @@
     extras: `<svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z"/></svg>`,
     meals: `<svg viewBox="0 0 24 24"><path d="M5 3v7a2 2 0 0 0 2 2h1v9M10 3v7M7.5 3v6"/><path d="M18 21V3c-2.2 0-4 2.2-4 6v4h4"/></svg>`,
     countdowns: `<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M14.5 10.5 12 13M17 8l1-1M14 3h-4"/></svg>`,
+    plane: `<svg viewBox="0 0 24 24"><path d="M14.5 6.5l3 -2.9a2.05 2.05 0 0 1 2.9 2.9l-2.9 3l2.5 7.5l-2.5 2.55l-3.5 -6.55l-3 3v3l-2 2l-1.5 -4.5l-4.5 -1.5l2 -2h3l3 -3l-6.5 -3.5l2.5 -2.5z"/></svg>`,
     cameras: `<svg viewBox="0 0 24 24"><path d="M15 10l4.553-2.276A1 1 0 0 1 21 8.618v6.764a1 1 0 0 1-1.447.894L15 14v-4z"/><rect x="3" y="6" width="12" height="12" rx="2"/></svg>`,
     chores: `<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17.5" rx="2.5"/><path d="M9 2.5h6v3H9z"/><path d="M8.5 13l2.5 2.5 4.5-5"/></svg>`,
     bell: `<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>`,
@@ -195,8 +196,8 @@
     $app.innerHTML = "";
     $app.append(
       el("header", { class: "top" }, el("div", { class: "brand" }, el("img", { class: "brand-icon sm", src: "icon.png", alt: "" }), el("div", {}, el("b", {}, "OpenSky"), el("small", {}, S.family.name || "Setup")))),
-      el("nav", { class: "jump" }, ...[["family", "Family"], ["calendars", "Calendars"], ["lists", "Lists"], ["meals", "Meals"], ["countdowns", "Countdowns"], ["chores", "Chores"], ["reminders", "Reminders"], ["photos", "Photos"], ["cameras", "Cameras"], ["pages", "Pages"], ["web", "Web pages"], ["extras", "Extras"], ["backup", "Backup"]].map(([id, t]) => el("a", { href: `#${id}` }, t))),
-      familyCard(), calendarsCard(), listsCard(), mealsCard(), countdownsCard(), choresCard(), remindersCard(), photosCard(), camerasCard(), pagesCard(), webCard(), extrasCard(), backupCard(),
+      el("nav", { class: "jump" }, ...[["family", "Family"], ["calendars", "Calendars"], ["lists", "Lists"], ["meals", "Meals"], ["countdowns", "Countdowns"], ["chores", "Chores"], ["reminders", "Reminders"], ["photos", "Photos"], ["cameras", "Cameras"], ["flights", "Flights"], ["pages", "Pages"], ["web", "Web pages"], ["extras", "Extras"], ["backup", "Backup"]].map(([id, t]) => el("a", { href: `#${id}` }, t))),
+      familyCard(), calendarsCard(), listsCard(), mealsCard(), countdownsCard(), choresCard(), remindersCard(), photosCard(), camerasCard(), flightsCard(), pagesCard(), webCard(), extrasCard(), backupCard(),
       el("p", { class: "fine end" }, "Changes reach the screen when you tap Finish."),
       el("div", { class: "bar" }));
     renderBar();
@@ -218,6 +219,7 @@
     try {
       const r = await api("POST", "/api/save", { settings: S, secrets: pending, renames });
       secretsSet = new Set(r.secretsSet || []); shown = r.shown || {}; pending = {}; renames = []; dirty = false; saved = true; busy = false;
+      flUi.st = null;   // (the flights card asks again: the key may be set now)
       toast("Saved", "good"); render();
     } catch (e) { busy = false; toast(e.message, "bad"); renderBar(); }
   }
@@ -888,6 +890,55 @@
     if (d.err) body.push(el("p", { class: "err" }, d.err));
     return section("cameras", "cameras", "Cameras", "Live cameras from Synology Surveillance Station", ...body);
   }
+  // Flights: the Flights page (live aircraft near home) and flight tracking with FlightAware's API (the family's own key,
+  // secrets.json → flightaware.apiKey, saved with Save). Flights are added and removed right away (/api/flights*).
+  const flUi = {};   // { st: {keySet, flights, usage, today}, busy, err, ident, label, date }
+  function flightsCard() {
+    const d = flUi, hasPage = S.pages.includes("radar");
+    const ensure = () => { if (!S.flights || typeof S.flights !== "object" || Array.isArray(S.flights)) S.flights = {}; return S.flights; };
+    const limit = S.flights && Number.isFinite(S.flights.monthlyLimit) ? S.flights.monthlyLimit : 4;
+    const call = async (p, body) => {
+      d.busy = true; d.err = ""; render();
+      try { d.st = await api("POST", p, body); if (p.endsWith("/add")) { d.ident = ""; d.label = ""; } }
+      catch (e) { d.err = e.message; }
+      d.busy = false; render();
+    };
+    const body = [
+      el("div", { class: "line" }, el("span", {}, el("b", {}, "Flights page"), el("small", {}, "Planes and helicopters near home on a map, and the flights you track")), toggle(hasPage, (v) => {
+        if (v && !S.pages.includes("radar")) { const at = S.pages.indexOf("surveillance") >= 0 ? S.pages.indexOf("surveillance") : S.pages.indexOf("weather"); S.pages.splice(at >= 0 ? at + 1 : S.pages.length, 0, "radar"); }
+        else if (!v && S.pages.length > 1) S.pages.splice(S.pages.indexOf("radar"), 1);
+        change(); render();
+      }, "Flights page")),
+      field("FlightAware API key", secretInput("flightaware.apiKey", "Paste the key"),
+        "From flightaware.com → AeroAPI → API Keys (Personal plan). It stays on the Pi. Each check costs half a cent and the first $5 a month are free; one trip takes about 50 checks."),
+      field("Monthly limit", select([["1", "$1 (about 200 checks)"], ["2", "$2 (about 400 checks)"], ["3", "$3 (about 600 checks)"], ["4", "$4 (about 800 checks)"], ["5", "$5 (about 1,000 checks)"]], String(limit), (v) => { ensure().monthlyLimit = Number(v); change(); }),
+        "Checking stops for the month once this is reached, so it stays inside FlightAware's free $5.")
+    ];
+    if (!d.st) {
+      body.push(el("p", { class: "hint" }, "Checking…"));
+      api("GET", "/api/flights").then((st) => { d.st = st; render(); }, (e) => { d.err = e.message; d.st = { flights: [], keySet: false }; render(); });
+      return section("flights", "plane", "Flights", "Planes near home, and tracking the family's flights", ...body);
+    }
+    const st = d.st;
+    body.push(el("p", { class: "label" }, "Tracked flights"));
+    if (!st.flights.length) body.push(el("p", { class: "hint" }, "None right now. A tracked flight shows on the Flights page and in the top bar on its travel day."));
+    st.flights.forEach((f) => body.push(el("div", { class: "line" },
+      el("span", {}, el("b", {}, `${f.label ? f.label + " · " : ""}${f.ident}`), el("small", {}, [f.date === st.today ? "Today" : f.date, f.info ? f.info.headline : f.error || "Waiting for the first check"].join(" · "))),
+      el("button", { type: "button", class: "btn", disabled: d.busy, onclick: () => call("/api/flights/remove", { id: f.id }) }, "Remove"))));
+    if (st.flights.length < 3) {
+      const date = d.date || st.today;
+      body.push(
+        field("Flight number", text(d.ident || "", (v) => { d.ident = v; }, { placeholder: "AA100", autocapitalize: "characters", maxlength: "10" })),
+        field("Day it leaves", el("input", { type: "date", class: "input", value: date, min: st.today, oninput: (e) => { d.date = e.target.value; } }), "Checks start 2 days before; FlightAware doesn't know flights further ahead."),
+        field("Who's flying (optional)", text(d.label || "", (v) => { d.label = v; }, { placeholder: "Mom", maxlength: "20" })),
+        el("button", { type: "button", class: "btn primary block", disabled: d.busy, onclick: () => call("/api/flights/add", { ident: d.ident || "", date: d.date || st.today, label: d.label || "" }) }, d.busy ? "Saving…" : "Track this flight"));
+      if (!st.keySet) body.push(el("p", { class: "hint" }, isSet("flightaware.apiKey") ? "Save first, so the key reaches the Pi." : "Add the API key above first."));
+    }
+    if (st.usage) body.push(el("p", { class: "fine" }, `This month: ${st.usage.calls} checks, $${st.usage.dollars.toFixed(2)} of the $${st.usage.limit.toFixed(2)} limit.`));
+    if (d.err) body.push(el("p", { class: "err" }, d.err));
+    return section("flights", "plane", "Flights", "Planes near home, and tracking the family's flights", ...body);
+  }
+
   function mealsCard() {
     const ensure = () => { if (!S.meals || typeof S.meals !== "object" || Array.isArray(S.meals)) S.meals = {}; return S.meals; };
     const M = S.meals && typeof S.meals === "object" ? S.meals : {};
@@ -962,7 +1013,7 @@
   }
 
   function pagesCard() {
-    const names = { home: "Home", calendar: "Calendar", lists: "Lists", countdowns: "Countdowns", chores: "Chores", reminders: "Reminders", ...(S.meals && ["mealie", "local", "both"].includes(S.meals.provider) ? { meals: "Meals" } : {}), wordgame: "Games", weather: "Weather", surveillance: "Cameras", timer: "Timer", music: "Music" };
+    const names = { home: "Home", calendar: "Calendar", lists: "Lists", countdowns: "Countdowns", chores: "Chores", reminders: "Reminders", ...(S.meals && ["mealie", "local", "both"].includes(S.meals.provider) ? { meals: "Meals" } : {}), wordgame: "Games", weather: "Weather", surveillance: "Cameras", radar: "Flights", timer: "Timer", music: "Music" };
     for (const [k, e] of Object.entries(S.embeds)) names[k] = (e && e.title) || k;
     const all = [...S.pages.filter((p) => names[p]), ...Object.keys(names).filter((k) => !S.pages.includes(k))];
     const box = el("div", { class: "rows" });
@@ -1014,7 +1065,7 @@
       err), [["Cancel", "", () => {}], ["Add", "primary", () => {
       let key = d.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "web";
       if (/^[^a-z]/.test(key)) key = `web-${key}`;
-      const reserved = ["home", "calendar", "lists", "countdowns", "chores", "reminders", "meals", "wordgame", "weather", "surveillance", "timer", "music", "settings"];
+      const reserved = ["home", "calendar", "lists", "countdowns", "chores", "reminders", "meals", "wordgame", "weather", "surveillance", "radar", "timer", "music", "settings"];
       while (S.embeds[key] || reserved.includes(key)) key += "-2";
       const bad = !d.title ? "Please give it a label" : !/^https?:\/\/\S+$/i.test(d.url) ? "The address starts with http:// or https://" : d.pin && !/^\d{4,8}$/.test(d.pin) ? "A PIN is 4 to 8 digits" : null;
       if (bad) { err.textContent = bad; return false; }

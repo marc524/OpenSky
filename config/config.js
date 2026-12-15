@@ -53,6 +53,7 @@ const PAGE_INFO = {
   wordgame: { label: "Games", icon: "wordgame" },   // key kept for existing settings: Word Game, Connections, Strands, Quartiles
   weather: { label: "Weather", icon: "cloud" },
   surveillance: { label: "Cameras", icon: "video" },
+  radar: { label: "Flights", icon: "plane" },   // (key radar; the family sees Flights)
   timer: { label: "Timer" },
   music: { label: "Music" }
 };
@@ -293,6 +294,18 @@ const PAGES = {
     position: "fullscreen_above",
     config: {}
   }],
+  // live aircraft around home (adsb.fi) on a map centered on the weather's town; opensky.json → radar.rangeMiles (1–250,
+  // default 25) is how far out it looks
+  radar: () => [{
+    module: "MMM-OpenSky-Radar",
+    position: "fullscreen_above",
+    config: {
+      latitude: Number.isFinite((s.location || {}).latitude) ? s.location.latitude : null,
+      longitude: Number.isFinite((s.location || {}).longitude) ? s.location.longitude : null,
+      locationLabel: typeof (s.location || {}).name === "string" ? s.location.name.slice(0, 60) : "",
+      rangeMiles: s.radar && Number.isFinite(s.radar.rangeMiles) && s.radar.rangeMiles >= 1 && s.radar.rangeMiles <= 250 ? s.radar.rangeMiles : 25
+    }
+  }],
   timer: () => [{
     module: "MMM-OpenSky-Timer",
     position: "fullscreen_below",
@@ -391,7 +404,9 @@ const fixed = [
         .map((t, i) => ({ league: t.league || "nfl", team: String(t.team).trim().toUpperCase(), priority: Number.isFinite(Number(t.priority)) && t.priority !== "" && t.priority !== null ? Number(t.priority) : 100 + i }))
         .map((t, i) => ({ ...t, i })).sort((a, b) => a.priority - b.priority || a.i - b.i).map(({ i, ...t }) => t)
         .slice(0, 12),
-      sportsMax: Number.isInteger(header.sportsMax) && header.sportsMax >= 1 && header.sportsMax <= 4 ? header.sportsMax : 2
+      sportsMax: Number.isInteger(header.sportsMax) && header.sportsMax >= 1 && header.sportsMax <= 4 ? header.sportsMax : 2,
+      // tracked flights' pills open the Flights page (lib/flights.js; none when that page is off)
+      flightsPage: pages.indexOf("radar") >= 0 ? pages.indexOf("radar") : null
     }
   },
   {

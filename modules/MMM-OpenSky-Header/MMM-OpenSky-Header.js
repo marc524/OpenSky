@@ -6,6 +6,8 @@
  * - Sports pills: today's games for the family's teams from ESPN's public scoreboard (unofficial, can change). Off by
  *   default. Several teams (any leagues) each with a priority (1 = first); on a day with more games than sportsMax
  *   (default 2), the ones with the best priority show. A game between two of the teams shows once.
+ * - Flight pills: a tracked flight (lib/flights.js, checked by this module's helper) shows on its travel day until
+ *   2 hours after landing: "Mom · lands 4:40 PM (15 min late)". Tapping it opens the Flights page with its card.
  */
 Module.register("MMM-OpenSky-Header", {
   defaults: {
@@ -15,7 +17,8 @@ Module.register("MMM-OpenSky-Header", {
     countdown: { holidays: "US", custom: [], birthdays: true },  // custom: [{ name, month (1-12), day, icon? }]
     profiles: [],                                                  // [{ name, color, photo? }] — circles that filter calendars and lists
     sports: [],                                                  // [{ league: "nfl", team: "NE", priority: 1 }] (one { league, team } still works)
-    sportsMax: 2                                                 // at most this many game pills at a time
+    sportsMax: 2,                                                // at most this many game pills at a time
+    flightsPage: null                                            // the Flights page's index (tapping a flight pill opens it), or null
   },
 
   getStyles() { return ["MMM-OpenSky-Header.css"]; },
@@ -34,6 +37,8 @@ Module.register("MMM-OpenSky-Header", {
     this.games = [];        // per team (same order): its game today, or null
     this._gameTimers = [];
     this.teams.forEach((_, i) => this.pollGame(i));
+    this.flights = [];      // tracked flights (FLIGHTS from the helper)
+    this.sendSocketNotification("FLIGHTS_HELLO");
 
     // clock
     this._timeTimer = setInterval(() => {
@@ -71,6 +76,9 @@ Module.register("MMM-OpenSky-Header", {
     wx.className = "hb-weather";
     wx.innerHTML = this._formatWeather();
     row.appendChild(wx);
+
+    // Flight pills (travel day until 2 hours after landing)
+    this.shownFlights().forEach((f) => row.appendChild(this._flightPill(f)));
 
     // Sports game-day pills (only on the day of a game, gone at midnight)
     this.shownGames().forEach((g) => row.appendChild(this._gamePill(g)));
@@ -385,6 +393,11 @@ Module.register("MMM-OpenSky-Header", {
   },
 
   socketNotificationReceived(n, p) {
+    if (n === "FLIGHTS") {
+      const list = p && Array.isArray(p.flights) ? p.flights : [];
+      if (JSON.stringify(list) !== JSON.stringify(this.flights)) { this.flights = list; this.updateDom(0); }
+      return;
+    }
     if (n === "WEATHER_RESULT") {
       clearTimeout(this._wxRetry);
       if (!p || !p.ok) {
@@ -500,5 +513,29 @@ Module.register("MMM-OpenSky-Header", {
       el.innerHTML = `${g.state === "in" ? status : ""}${us}<span class="hb-game-dash">–</span>${them}${g.state === "post" ? status + result : ""}`;
     }
     return el;
-  }
+  },
+
+  /* ---------- Flight pills ---------- */
+  shownFlights() {
+    const now = (this.now || new Date()).getTime();
+    return this.flights.filter((f) => f.pill && f.pill.from <= now && (f.pill.until == null || now < f.pill.until)).slice(0, 2);
+  },
+
+  _flightPill(f) {
+    const s = f.info;
+    const el = document.createElement(this.config.flightsPage === null ? "div" : "button");
+    el.className = `hb-flight hb-flight-${s ? s.tone : "wait"}`;
+    const icon = `<svg class="hb-flight-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6.5l3 -2.9a2.05 2.05 0 0 1 2.9 2.9l-2.9 3l2.5 7.5l-2.5 2.55l-3.5 -6.55l-3 3v3l-2 2l-1.5 -4.5l-4.5 -1.5l2 -2h3l3 -3l-6.5 -3.5l2.5 -2.5z"/></svg>`;
+    el.innerHTML = `${icon}<span class="hb-flight-who"></span><span class="hb-flight-what"></span>`;
+    el.querySelector(".hb-flight-who").textContent = f.label || f.ident;
+    el.querySelector(".hb-flight-what").textContent = s ? s.short : (f.date === this._isoDay(new Date()) ? "today" : "tomorrow");
+    if (this.config.flightsPage !== null) {
+      el.type = "button";
+      el.setAttribute("aria-label", `${f.label || f.ident}: ${s ? s.headline : "flight"}. Open Flights`);
+      el.onclick = () => { this.sendNotification("PAGE_CHANGED", this.config.flightsPage); this.sendNotification("OPENSKY_FLIGHTS_OPEN", { id: f.id }); };
+    }
+    return el;
+  },
+
+  _isoDay(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
 });

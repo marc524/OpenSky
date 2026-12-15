@@ -140,3 +140,23 @@
   font-size:13px; font-weight:800; line-height:18px; text-align:center; pointer-events:none;
 }
 .hb-profile-on{ border-color:#fff; box-shadow:0 0 0 3px var(--hb-pc); }
+
+/* Flight pill on travel days (lib/flights.js): left of the game pills; tap = the Flights page */
+.hb-flight{
+  margin-left:auto;
+  display:inline-flex; align-items:center; gap:8px;
+  height:46px; padding:0 18px 0 12px; border-radius:999px; border:0;
+  background:#e8f1fb; color:#14457a;
+  font:inherit; font-size:20px; font-weight:800; white-space:nowrap;
+  pointer-events:auto; cursor:pointer;
+}
+.hb-flight + .hb-flight, .hb-flight + .hb-game, .hb-flight + .hb-countdown{ margin-left:0; }
+.hb-flight-ico{ width:26px; height:26px; flex:none; }
+.hb-flight-what{ font-weight:700; color:#3b5b80; }
+.hb-flight-late{ background:#fff3e0; color:#9a4a00; }
+.hb-flight-late .hb-flight-what{ color:#9a4a00; }
+.hb-flight-bad{ background:#fde8ea; color:#a1122b; }
+.hb-flight-bad .hb-flight-what{ color:#a1122b; }
+.hb-flight-done{ background:#e7f6ec; color:#1d6b3a; }
+.hb-flight-done .hb-flight-what{ color:#1d6b3a; }
+.hb-flight-what::before{ content:"·"; margin-right:8px; opacity:.55; }

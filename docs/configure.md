@@ -77,6 +77,7 @@ These are the buttons on the left, in this order. The first one is where the scr
 | `wordgame` | the **Games** page: the daily five-letter word puzzle, NYT's **Connections** and **Strands**, and **Quartiles**, each person with their own boards and stats (see [Games](#games)) |
 | `weather` | the full forecast: now, the next 24 hours, plan around it, this week, rain radar and up to 6 other cities ([Weather](#weather)) |
 | `surveillance` | the cameras of a Synology NAS (Surveillance Station), live; tap one to see it large (see [cameras.md](cameras.md)) |
+| `radar` | the **Flights** page: live aircraft and helicopters around your town on a map, with the nearest in a list (see [Flights](#flights)) |
 | `timer` | kitchen timers with a chime |
 | `music` | **add-on**: what's playing on the screen's speakers, with play / pause / skip and the volume — see [music.md](music.md) |
 
@@ -436,6 +437,47 @@ pick. Switch it on in Settings → **Home & games** → *Verse of the day on Hom
 
 The verse is fetched once a day (if BibleGateway can't be reached, the last verse stays and it tries again after 15
 minutes). Only the verse's plain text is shown. (After [MMM-DailyBibleVerse](https://github.com/arthurgarzajr/MMM-DailyBibleVerse), MIT.)
+
+## Flights
+The **Flights** page (`"radar"` in `pages`; switch it on and move it in Settings → Pages) shows the aircraft and
+helicopters around home, live: a map centered on your town (the weather's, phone setup → Your family → Town) and, on the
+right, the nearest ones with their altitude, speed and distance. Tap an aircraft for its card (registration, model,
+owner/operator when listed); tap the map to close it. *All aircraft* switches to helicopters only.
+
+```json
+"radar": { "rangeMiles": 25 }
+```
+
+`rangeMiles` is how far out it looks (1–250, default 25). Positions come from [adsb.fi](https://adsb.fi/) (free for
+personal use, no account or antenna) every 2 seconds, but only while the page is showing and the screen is awake; the
+map is OpenStreetMap's. (From [MMM-LiveRadar](https://github.com/Dresch360/MMM-LiveRadar), MIT.)
+
+### Tracking a flight
+**Track specific flight** (above the map, on the right) opens a panel over the aircraft list. Type the flight number
+(`AA100`, `UA 1234`; two-letter airline codes are turned into FlightAware's three-letter ones), pick Today or Tomorrow,
+add who is flying if you like, and tap **Track**. Up to 3 flights at once. Each gets a card: its status in big words
+("Departing 35 min late", "In the air, lands 4:40 PM", "Arrived, at gate H12"), the departure and arrival times (the
+scheduled one crossed out when it changed), terminals, gates, the bags' carousel, and a line with the plane on it.
+Times are each airport's own, with its zone when it isn't yours. Flights can also be added on the phone (phone setup →
+**Flights**, any day; checks start 2 days before, since FlightAware doesn't know flights further ahead).
+
+On its travel day a flight also shows as a pill in the top bar ("Mom · lands 4:40 PM (15 min late)") until 2 hours after
+landing; tap it for the Flights page. When the plane comes within the map's range it is drawn in yellow with its name and
+listed first. A flight is dropped 3 hours after it reaches the gate.
+
+It needs your own [FlightAware AeroAPI](https://flightaware.com/commercial/aeroapi/) key (Personal plan: no monthly
+fee, $0.005 a check, the first $5 a month free). Paste it on the phone: phone setup → **Flights** → FlightAware API key
+(kept in `secrets.json → flightaware.apiKey`, never sent to the screen). The Pi checks each flight itself, more often as
+it gets closer: hourly until 6 hours before departure, every 15 minutes until the last hour, then every 5; every 10
+minutes in the air (5 in the last half hour); not at all once it's at the gate. A trip takes about 50 checks (25¢).
+
+```json
+"flights": { "monthlyLimit": 4 }
+```
+
+`monthlyLimit` (dollars, default 4) stops the checks for the rest of the month once they would cost more, so you stay
+inside the free $5. The panel shows this month's checks. Tracked flights are kept in `flights.json` next to
+`opensky.json` (part of backups).
 
 ## Photos
 ```json

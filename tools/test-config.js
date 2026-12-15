@@ -217,5 +217,19 @@ ok("35 sports: a list sorted by priority (CHC, CHW, then the Bears without one),
   && JSON.stringify(sp({ league: "nfl", team: "" }).sports) === "[]" && sp(undefined).sports.length === 0
   && sp([{ team: "GB" }], 3).sportsMax === 3 && sp([{ team: "GB" }], 9).sportsMax === 2 && sp([{ team: "GB" }]).sports[0].league === "nfl", spList);
 
+// Radar: a page after Cameras, labelled Flights with the plane; centered on the weather's town; rangeMiles from radar.rangeMiles
+const rd = build({ pages: ["home", "weather", "radar"], location: { name: "Testville, Ohio", latitude: 40.5, longitude: -82.25 }, radar: { rangeMiles: 40 } });
+const rdm = mod(rd, "MMM-OpenSky-Radar"), rdTile = mod(rd, "MMM-OpenSky-Sidebar").config.pages.find((p) => p.key === "radar");
+const rdNone = mod(build({ pages: ["home", "radar"], radar: { rangeMiles: 900 } }), "MMM-OpenSky-Radar");
+ok("36 Flights page (key radar): its module on page 3 with the town's latitude/longitude and name, 40 miles; the button labelled Flights with the plane; no town → null, a range out of 1–250 → 25",
+  JSON.stringify(mod(rd, "MMM-pages").config.modules[2]) === '["MMM-OpenSky-Radar"]' && rdTile && rdTile.label === "Flights" && rdTile.icon === "plane"
+  && rdm.config.latitude === 40.5 && rdm.config.longitude === -82.25 && rdm.config.locationLabel === "Testville, Ohio" && rdm.config.rangeMiles === 40
+  && rdNone.config.latitude === null && rdNone.config.longitude === null && rdNone.config.rangeMiles === 25, rdm);
+
+// Tracked flights (lib/flights.js): the top bar's flight pills open the Flights page; with that page off they open nothing
+ok("37 flight pills: the header knows the Flights page's index (2 here), null without that page",
+  mod(rd, "MMM-OpenSky-Header").config.flightsPage === 2 && mod(build({ pages: ["home"] }), "MMM-OpenSky-Header").config.flightsPage === null,
+  mod(rd, "MMM-OpenSky-Header").config.flightsPage);
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`SUMMARY pass=${passed} fail=${failed}`);
