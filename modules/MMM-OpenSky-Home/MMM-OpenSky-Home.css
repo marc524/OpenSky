@@ -22,8 +22,9 @@
   min-width: 0;
   min-height: 0;
 }
-.hd-left > .hd-calendar { flex: 0 0 calc(50% + 36px); }
-.hd-left > .hd-lists { flex: 1 1 0; min-height: 0; }
+/* the lists card is 2/3 of half the column (it used to be 50% - 58px), the calendar takes the rest */
+.hd-left > .hd-calendar { flex: 1 1 0; min-height: 0; }
+.hd-left > .hd-lists { flex: 0 0 calc((50% - 58px) * 2 / 3 + 50px); min-height: 0; }   /* + one item row */
 .hd-left > .hd-lists[hidden] { display: none; }
 .hd-root.hd-no-lists .hd-left > .hd-calendar { flex: 1 1 auto; }
 /* the picked person's chores (a list column in their color): what each is worth on the right */
@@ -149,6 +150,15 @@
   grid-template-rows: 1fr 1fr;
   gap: 14px;
 }
+.hd-week.hd-week-3 { grid-template-rows: 1fr; }   /* 3-Days: one row of full-height tiles */
+/* 7-Days: the tiles are half as tall, so a little tighter (3 events fit a day): text 1px smaller, less padding */
+.hd-week:not(.hd-week-3) .hd-day { padding: 10px 12px 8px; }
+.hd-week:not(.hd-week-3) .hd-day-count { margin-bottom: 6px; }
+.hd-week:not(.hd-week-3) .hd-day-events { gap: 5px; }
+.hd-week:not(.hd-week-3) .hd-event { gap: 0; padding-top: 5px; padding-bottom: 5px; }
+.hd-week:not(.hd-week-3) .hd-event-title { font-size: 16px; line-height: 19px; }
+.hd-week:not(.hd-week-3) .hd-event-time { font-size: 13px; line-height: 16px; }
+.hd-week:not(.hd-week-3) .hd-more { padding-top: 4px; padding-bottom: 4px; }
 .hd-day {
   display: flex;
   flex-direction: column;
@@ -278,6 +288,30 @@
 .hd-nw-day { font-weight: 700; color: #6b7280; flex: 0 0 auto; width: 36px; }
 .hd-nw-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .hd-nw-more { font-size: 14px; font-weight: 700; color: #9ca3af; }
+.hd-nw-text { display: flex; flex-direction: column; min-width: 0; }
+.hd-later .hd-nw-row { align-items: flex-start; }
+.hd-later .hd-nw-dot, .hd-later .hd-nw-day { margin-top: 4px; }
+.hd-later .hd-nw-dot { margin-top: 7px; }
+.hd-nw-when { font-size: 13px; font-weight: 600; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 3-Days | 7-Days switch (after chelming/OpenSky's Week | Month) */
+.hd-seg { display: inline-flex; gap: 2px; margin-left: 6px; padding: 3px; border-radius: 22px; background: #f3f4f6; }
+.hd-seg-btn {
+  height: 36px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 18px;
+  background: transparent;
+  color: #4b5563;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background .12s ease, color .12s ease;
+}
+.hd-seg-btn.on { background: #ffffff; color: var(--os-accent-dark, #7a3419); box-shadow: 0 1px 3px rgba(0, 0, 0, .1); }
+.hd-seg-btn:active { transform: scale(.96); }
 
 /* "+ Add Event" pill in the calendar card header (same look as the Calendar page toolbar) */
 .hd-nav-btn.hd-add {
@@ -308,6 +342,16 @@
   cursor: pointer;
 }
 .hd-see-all .hd-icon { width: 18px; height: 18px; }
+/* a list longer than its column: the last row that fits becomes "View Full List" (fitLists) */
+.hd-list-columns .lc-items.hd-cut { -webkit-mask-image: none; mask-image: none; }
+.hd-full-list {
+  display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%;
+  margin-top: 4px; padding: 7px 12px; border: 0; border-radius: 14px;
+  background: rgba(255, 255, 255, .7); color: var(--list-dark, #2f5fb8);
+  font: inherit; font-size: 16px; font-weight: 800; cursor: pointer;
+}
+.hd-full-list:active { transform: scale(.97); }
+.hd-full-list .hd-icon { width: 18px; height: 18px; }
 .hd-list-columns {
   flex: 1;
   min-height: 0;

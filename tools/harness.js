@@ -110,6 +110,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   };
   try {
     await sleep(8000);   // let modules load
+    // Home's calendar starts in 3-Days; the scenarios were written for the 7-day week unless they say otherwise
+    await page.evaluate((v) => { const m = MM.getModules().withClass("MMM-OpenSky-Home")[0]; if (m && m.setView) m.setView(v); }, scenario.calendarView || "7days");
+    await sleep(300);
     await scenario(page, h, app);
   } catch (e) {
     console.log("SCENARIO ERROR:", e.message.split("\n")[0]);

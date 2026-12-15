@@ -208,6 +208,8 @@ const PAGES = {
     position: "fullscreen_above",
     config: {
       listsPage: pages.indexOf("lists") >= 0 ? pages.indexOf("lists") : null,
+      remindersPage: pages.indexOf("reminders") >= 0 ? pages.indexOf("reminders") : null,   // "View Full List" under a long reminders column
+      choresPage: pages.indexOf("chores") >= 0 ? pages.indexOf("chores") : null,
       people: profiles,   // the picked person's chores show next to their lists (with the Chores page on), and the reminders' colors
       countdowns: { items: countdowns.items, keepDays: countdowns.keepDays, page: pages.indexOf("countdowns") >= 0 ? pages.indexOf("countdowns") : null },
       mealsPage: pages.indexOf("meals") >= 0 ? pages.indexOf("meals") : null,

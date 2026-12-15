@@ -236,6 +236,11 @@ What the phone page writes (you never need to edit this by hand):
 ## Calendars
 OpenSky can show any number of calendars, each with its own color. Some can also be **added to and edited from the screen**.
 
+On Home, **3-Days | 7-Days** in the calendar's header picks the view. **3-Days** (how Home starts) shows today and the
+next two days as tall tiles, so busy days show more, and **Later This Week** lists the four days after them. **7-Days**
+shows the whole week in smaller tiles and **Next Week**. The arrows move by 3 or 7 days; tapping the last tile moves one
+step on. After a restart Home is back on 3-Days.
+
 ```json
 "calendar": {
   "sources": [
