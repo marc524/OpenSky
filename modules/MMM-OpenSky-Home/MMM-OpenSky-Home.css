@@ -181,12 +181,16 @@
   padding: 0 2px;
 }
 .hd-day-name { font-size: 26px; font-weight: 700; color: #1f2937; }
-.hd-day-num {
-  min-width: 34px;
-  height: 34px;
-  padding: 0 6px;
+.hd-day-num {   /* a true circle: fixed size, no side padding (two digits used to stretch it into an oval) */
+  width: 36px;
+  height: 36px;
+  flex: none;
+  padding: 0 0 2px;               /* (the font's digits sit a pixel low in their line: up by 1) */
   box-sizing: border-box;
-  border-radius: 17px;
+  border-radius: 50%;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.5px;
   display: inline-flex;
   align-items: center;
   justify-content: center;

@@ -202,6 +202,13 @@
   border-color: var(--celllinecolor) !important;
 }
 .CX3 .cell.today .cellDate {
+  width: 38px !important;          /* a true circle (side padding made two digits an oval; the date is only the day: cellDateOptions in config.js) */
+  min-width: 38px;
+  height: 38px;
+  padding: 0 0 2px !important;     /* (the font's digits sit a pixel low in their line: up by 1) */
+  border-radius: 50% !important;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.5px;
   background: var(--os-accent-mid) !important;
   color: #ffffff !important;
   font-weight: 700;

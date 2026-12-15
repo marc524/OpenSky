@@ -15,12 +15,15 @@
 .lc-list.alt { --list-accent: var(--os-accent-mid); --list-tint: #fff7f3; --list-dark: #b4532f; }
 .lc-list-head { display: flex; align-items: center; gap: 10px; padding: 0 4px 10px; }
 .lc-list-title { font-size: 24px; font-weight: 800; color: var(--list-dark); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lc-badge {
+.lc-badge {   /* a circle up to two digits (a pill from 100 on) */
   min-width: 30px;
   height: 30px;
-  padding: 0 8px;
+  padding: 0 4px;
   box-sizing: border-box;
   border-radius: 15px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.3px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
