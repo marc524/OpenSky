@@ -31,6 +31,7 @@
   color: #fff;
   font-size: 15px;
   font-weight: 800;
+  padding-bottom:2px;
 }
 .lc-add-item {
   display: flex;
