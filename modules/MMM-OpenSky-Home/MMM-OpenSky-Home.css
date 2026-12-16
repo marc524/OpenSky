@@ -71,9 +71,14 @@
 .hd-ph-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .hd-ph-cell.cover .hd-ph-img { object-fit: cover; }
 .hd-ph-cell.cover .hd-ph-blur { display: none; }
-.hd-ph-caption {
+/* the date pill (and, in the screensaver, the Flickr album's title under it) */
+.hd-ph-tags {
   position: absolute; left: 12px; bottom: 12px;
   max-width: calc(100% - 24px);
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+}
+.hd-ph-caption, .hd-ph-album {
+  max-width: 100%;
   padding: 6px 14px;
   border-radius: 999px;
   background: rgba(255, 255, 255, .85);
@@ -382,7 +387,9 @@
 .hd-saver .hd-ph-layer.pair { gap: 6px; }
 .hd-saver .hd-ph-cell.cover .hd-ph-img { animation: hd-saver-drift 40s ease-in-out infinite alternate; }   /* a slow drift */
 @keyframes hd-saver-drift { from { transform: scale(1); } to { transform: scale(1.06); } }
-.hd-saver .hd-ph-caption { left: 40px; bottom: 40px; font-size: 20px; padding: 8px 18px; }
+.hd-saver .hd-ph-tags { left: 40px; bottom: 40px; max-width: calc(100% - 80px); }
+.hd-saver .hd-ph-caption { font-size: 20px; padding: 8px 18px; }
+.hd-saver .hd-ph-album { font-size: 17px; font-weight: 600; padding: 6px 16px; background: rgba(255, 255, 255, .7); }
 .hd-saver-clock {
   position: absolute; right: 48px; bottom: 36px; z-index: 2;
   display: flex; flex-direction: column; align-items: flex-end;

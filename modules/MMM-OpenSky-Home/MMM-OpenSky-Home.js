@@ -465,7 +465,15 @@ Module.register("MMM-OpenSky-Home", {
         cell.querySelector(".hd-ph-blur").style.backgroundImage = `url("${url(ph)}")`;
         cell.querySelector(".hd-ph-img").src = url(ph);
         const caption = this.photoCaption(ph);
-        if (caption) { const c = document.createElement("div"); c.className = "hd-ph-caption"; c.textContent = caption; cell.appendChild(c); }
+        const album = saver && typeof ph.album === "string" ? ph.album : "";   // Flickr: the album's title, screensaver only
+        if (caption || album) {
+          const tags = document.createElement("div"); tags.className = "hd-ph-tags";
+          for (const [cls, text] of [["hd-ph-caption", caption], ["hd-ph-album", album]]) {
+            if (!text) continue;
+            const c = document.createElement("div"); c.className = cls; c.textContent = text; tags.appendChild(c);
+          }
+          cell.appendChild(tags);
+        }
         layer.appendChild(cell);
       });
       card.appendChild(layer);

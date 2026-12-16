@@ -79,6 +79,7 @@ let revoked = false, calls = [];
   ok("9 only the chosen album's photos, no video", [...seen.keys()].sort().join() === "1001,1002,1003", [...seen.keys()].join());
   ok("10 portraits detected and shown in pairs", seen.get("1002").portrait && !seen.get("1001").portrait && pairs > 0 && !lonely, `pairs ${pairs}`);
   ok("11 the date taken comes along", seen.get("1001").date === "2024-07-04T12:00:00Z");
+  ok("11b the album's saved title comes along (the screensaver shows it)", seen.get("1001").album === "Summer 2024", seen.get("1001").album);
   const img = await src.image("1001");
   ok("12 the image comes through the Pi (the screen never sees a Flickr address or token)", img && img.type === "image/jpeg" && img.body.length === JPG.length);
   ok("13 an id that isn't in the list → nothing", (await src.image("9999")) === null && (await src.image("../../etc/passwd")) === null);
@@ -89,8 +90,9 @@ let revoked = false, calls = [];
   ok("15 \"date unknown\" on Flickr → no date shown", (await (async () => { for (let k = 0; k < 40; k++) { const p = (await two.next()).photos.find((x) => x.id === "2001"); if (p) return p.date === null; } return false; })()));
 
   const all = createPhotoSource({ provider: "flickr", albums: [] }, (k) => secrets[k] || null);
-  const ids3 = new Set(); for (let k = 0; k < 30; k++) (await all.next()).photos.forEach((p) => ids3.add(p.id));
-  ok("16 no albums chosen → the whole photostream, every page", [...ids3].sort().join() === "1001,2001,3001", [...ids3].join());
+  const ids3 = new Set(); let noAlbum = true; for (let k = 0; k < 30; k++) (await all.next()).photos.forEach((p) => { ids3.add(p.id); if (p.album !== null) noAlbum = false; });
+  ok("15b an album saved without a title → no album shown", (await two.next()).photos.every((p) => p.album === null));
+  ok("16 no albums chosen → the whole photostream, every page", [...ids3].sort().join() === "1001,2001,3001" && noAlbum, [...ids3].join());
 
   const noSignIn = createPhotoSource({ provider: "flickr" }, (k) => (k.endsWith("apiKey") ? KEY : k.endsWith("apiSecret") ? SECRET : null));
   ok("17 not signed in → says where to sign in", await noSignIn.next().then(() => false, (e) => /isn't signed in.*Photos → Flickr/.test(e.message)));
