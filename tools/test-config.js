@@ -119,11 +119,11 @@ const saverIn = (v) => mod(build(v === undefined ? {} : { screensaver: { minutes
 ok("20 screensaver minutes reach the Home module (3 by default, 0 = off, nonsense → 3, at most 240)",
   saverIn(undefined) === 3 && saverIn(10) === 10 && saverIn(0) === 0 && saverIn("x") === 3 && saverIn(-5) === 3 && saverIn(9999) === 240, [saverIn(undefined), saverIn(10), saverIn(0), saverIn("x"), saverIn(-5), saverIn(9999)]);
 
-// Flickr: the chosen albums' ids reach the Home module; the key and the sign-in never do
+// Flickr: the chosen albums' ids and titles reach the Home module; the key and the sign-in never do
 const fl = mod(build({ photos: { provider: "flickr", albums: [{ id: "72157001", title: "Beach" }, "72157002", { id: "x/../y" }] } },
   { photos: { flickr: { apiKey: "flk-key-testers", apiSecret: "flk-sec-testers", token: "flk-tok-testers", tokenSecret: "flk-ts-testers" } } }), "MMM-OpenSky-Home").config.photos;
 ok("19 Flickr: album ids reach the photo card (anything else dropped); the key and tokens stay out of the config",
-  fl.provider === "flickr" && JSON.stringify(fl.albums) === '["72157001","72157002"]' && !/flk-/.test(JSON.stringify(build({ photos: { provider: "flickr" } }, { photos: { flickr: { token: "flk-tok-testers" } } }))), fl.albums);
+  fl.provider === "flickr" && JSON.stringify(fl.albums) === '[{"id":"72157001","title":"Beach"},{"id":"72157002","title":""}]' && !/flk-/.test(JSON.stringify(build({ photos: { provider: "flickr" } }, { photos: { flickr: { token: "flk-tok-testers" } } }))), fl.albums);
 
 
 // the Weather page: a page like the others (its place in the sidebar = its place in pages), with the cloud icon

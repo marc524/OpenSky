@@ -224,8 +224,11 @@ const PAGES = {
         folder: folderPath(s.photos && s.photos.folder) || "~/Pictures",
         usb: !(s.photos && s.photos.usb === false),
         url: (s.photos && s.photos.url) || null,
-        // Flickr: the chosen albums' ids (none = the whole photostream); the key and sign-in stay in secrets.json
-        albums: (s.photos && Array.isArray(s.photos.albums) ? s.photos.albums : []).map((a) => String((a && a.id) || a)).filter((id) => /^\d{4,30}$/.test(id)),
+        // Flickr: the chosen albums {id, title} (none = the whole photostream; the title goes under the date in the
+        // screensaver); the key and sign-in stay in secrets.json
+        albums: (s.photos && Array.isArray(s.photos.albums) ? s.photos.albums : [])
+          .map((a) => ({ id: String((a && a.id) || a), title: a && typeof a.title === "string" ? a.title.slice(0, 200) : "" }))
+          .filter((a) => /^\d{4,30}$/.test(a.id)),
         intervalSeconds: (s.photos && s.photos.intervalSeconds) || 30
       },
       pickup: pickupSchedule(s.pickup),
